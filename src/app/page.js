@@ -4,6 +4,10 @@ import { TopicTiles } from "@/components/Home/TopicTiles";
 import { CountryRows } from "@/components/Home/CountryRows";
 import { MovieGridSection } from "@/components/Home/MovieGridSection";
 
+// Không prerender lúc build: máy build của Vercel ở Mỹ, bị API chặn nên sẽ ra trang trống.
+// Dữ liệu vẫn được cache 5 phút qua unstable_cache trong getHomeData.
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
   const { heroMovies, newlyUpdated, anime, countryRows } = await getHomeData();
 

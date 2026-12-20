@@ -1,4 +1,6 @@
 // Dữ liệu trang chủ, lấy phía server (Server Component) và cache 5 phút.
+// Lưu ý: API Nguồn C chặn IP Mỹ (403), nên server phải chạy ở region châu Á (vercel.json).
+import { unstable_cache } from "next/cache";
 import { API_HOST } from "@/utils/constants";
 import { uniqueBySlug } from "@/lib/utils";
 
@@ -13,16 +15,26 @@ const COUNTRY_ROWS = [
   { slug: "my", title: "Âu Mỹ", subtitle: "Mới cập nhật", accent: "text-sky-400" },
 ];
 
-/** Gọi một endpoint danh sách của API Nguồn C; lỗi thì trả mảng rỗng để trang vẫn hiển thị. */
+const RETRIES = 2;
+
+/**
+ * Gọi một endpoint danh sách của API Nguồn C, thử lại khi lỗi tạm thời.
+ * Vẫn lỗi thì trả mảng rỗng để các khối còn lại vẫn hiển thị.
+ */
 async function fetchFilms(path) {
-  try {
-    const res = await fetch(`${API_HOST}films/${path}`, { next: { revalidate: REVALIDATE_SECONDS } });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.items || [];
-  } catch (error) {
-    console.error(`Lỗi tải "${path}":`, error);
-    return [];
+  for (let attempt = 0; attempt <= RETRIES; attempt++) {
+    try {
+      const res = await fetch(`${API_HOST}films/${path}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      return data.items || [];
+    } catch (error) {
+      if (attempt === RETRIES) {
+        console.error(`Lỗi tải "${path}":`, error);
+        return [];
+      }
+      await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+    }
   }
 }
 
@@ -55,13 +67,19 @@ const excluding = (movies, shown) => {
   return movies.filter((m) => !shownSlugs.has(m.slug));
 };
 
-export async function getHomeData() {
+async function loadHomeData() {
   const [featureFilms, newlyUpdatedList, animeList, ...countryLists] = await Promise.all([
     fetchPages("danh-sach/phim-le", 2),
     fetchPages("phim-moi-cap-nhat", 2),
     fetchPages("danh-sach/hoat-hinh", 2),
     ...COUNTRY_ROWS.map((c) => fetchFilms(`quoc-gia/${c.slug}?page=1`)),
   ]);
+
+  // API lỗi hoàn toàn: báo lỗi (error.js) thay vì render trang trống.
+  // Lỗi không bị cache, nên lần truy cập sau sẽ thử lại.
+  if ([featureFilms, newlyUpdatedList, animeList, ...countryLists].every((list) => list.length === 0)) {
+    throw new Error("Không tải được dữ liệu trang chủ từ API");
+  }
 
   const heroMovies = pickHeroMovies(featureFilms);
   const newlyUpdated = newlyUpdatedList.slice(0, NEWLY_UPDATED_COUNT);
@@ -78,3 +96,8 @@ export async function getHomeData() {
     })),
   };
 }
+
+/** Cache kết quả 5 phút; lần lỗi (throw) không được cache. */
+export const getHomeData = unstable_cache(loadHomeData, ["home-data"], {
+  revalidate: REVALIDATE_SECONDS,
+});
