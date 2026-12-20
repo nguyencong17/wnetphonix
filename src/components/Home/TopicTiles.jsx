@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ChevronRightIcon } from "@heroicons/react/24/solid";
 import { mycountry, mygenres } from "@/apis/mydata";
+import { TopicChips } from "@/components/TopicChips/TopicChips";
 
 const TOPICS = [
   { name: "Cổ Trang", href: "/theloai/co-trang", gradient: "from-blue-600 to-blue-400" },
@@ -68,25 +69,7 @@ export function TopicTiles() {
 
       {showAll && (
         <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-5 animate-in fade-in slide-in-from-top-2 duration-300">
-          {[
-            { title: "Thể loại", basePath: "/theloai", data: mygenres },
-            { title: "Quốc gia", basePath: "/quoc-gia", data: mycountry },
-          ].map((group) => (
-            <div key={group.title} className="mb-4 last:mb-0">
-              <p className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-gray-500">{group.title}</p>
-              <div className="flex flex-wrap gap-2">
-                {group.data.map((item) => (
-                  <Link
-                    key={item.id}
-                    href={`${group.basePath}/${item.id}`}
-                    className="rounded-full bg-white/5 border border-white/10 px-3 py-1.5 text-sm text-gray-300 hover:bg-white/10 hover:text-white transition-colors"
-                  >
-                    {item.name}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          ))}
+          <TopicChips />
         </div>
       )}
     </section>

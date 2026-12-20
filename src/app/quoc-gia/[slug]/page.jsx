@@ -10,7 +10,8 @@ export default function QuocGia({ params }) {
   return (
     <PagedMovieList
       key={slug}
-      title={`Phim ${name}`}
+      title={`Danh sách phim ${name}`}
+      breadcrumbs={[{ label: "Quốc gia" }, { label: name }]}
       fetchPage={(page) => movieAPIs.getMoviesByCountry(slug, page)}
     />
   );

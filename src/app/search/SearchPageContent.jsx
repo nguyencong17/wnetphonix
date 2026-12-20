@@ -3,6 +3,8 @@ import React, { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { Card } from "@/components/Card/Card";
 import movieAPIs from "@/apis/movieAPIs";
+import { PageHeader } from "@/components/PageHeader/PageHeader";
+import { FilterButton } from "@/components/FilterButton/FilterButton";
 
 function SearchPage() {
   const searchParams = useSearchParams();
@@ -50,10 +52,13 @@ function SearchPage() {
   if (!keyword) return <div className="container py-20 text-center">Vui lòng nhập từ khóa tìm kiếm...</div>;
 
   return (
-    <div className="container py-8 min-h-screen">
-      <h1 className="text-2xl mb-8 border-l-4 border-red-600 pl-4 uppercase font-black">
-        Kết quả cho: <span className="text-red-500 italic">&ldquo;{keyword}&rdquo;</span>
-      </h1>
+    <div className="container py-10 min-h-screen">
+      <PageHeader
+        title={`Kết quả tìm kiếm: “${keyword}”`}
+        breadcrumbs={[{ label: "Tìm kiếm" }]}
+      >
+        <FilterButton />
+      </PageHeader>
 
       {loading ? (
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4">

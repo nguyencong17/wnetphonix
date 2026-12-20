@@ -5,7 +5,8 @@ import { PagedMovieList } from "@/components/PagedMovieList/PagedMovieList";
 export default function HoatHinh() {
   return (
     <PagedMovieList
-      title="Hoạt Hình"
+      title="Danh sách phim Hoạt Hình"
+      breadcrumbs={[{ label: "Hoạt hình" }]}
       fetchPage={(page) => movieAPIs.getListFilm("hoat-hinh", page)}
     />
   );

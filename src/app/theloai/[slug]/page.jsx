@@ -10,7 +10,8 @@ export default function TheLoai({ params }) {
   return (
     <PagedMovieList
       key={slug}
-      title={name}
+      title={`Danh sách phim ${name}`}
+      breadcrumbs={[{ label: "Thể loại" }, { label: name }]}
       fetchPage={(page) => movieAPIs.getMoviesByCategory(slug, page)}
     />
   );

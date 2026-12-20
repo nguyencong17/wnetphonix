@@ -3,16 +3,18 @@ import { Card } from "@/components/Card/Card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
 import { uniqueBySlug } from "@/lib/utils";
+import { PageHeader } from "@/components/PageHeader/PageHeader";
+import { FilterButton } from "@/components/FilterButton/FilterButton";
 
 // API Nguồn C trả 10 phim mỗi trang; gộp 4 trang API thành 1 trang hiển thị.
 const API_PAGES_PER_PAGE = 4;
 const ITEMS_PER_PAGE = 40;
 
 /**
- * Danh sách phim có phân trang.
+ * Trang danh sách phim có phân trang: đầu trang (breadcrumbs, tiêu đề, Bộ lọc) + lưới phim.
  * fetchPage(apiPage) phải trả về response axios của API Nguồn C.
  */
-export function PagedMovieList({ title, fetchPage }) {
+export function PagedMovieList({ title, breadcrumbs, fetchPage }) {
   const [movies, setMovies] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -58,9 +60,9 @@ export function PagedMovieList({ title, fetchPage }) {
 
   return (
     <div className="container py-10">
-      <h4 className="text-xl font-bold mb-6 uppercase border-l-4 border-red-500 pl-3">
-        {title}
-      </h4>
+      <PageHeader title={title} breadcrumbs={breadcrumbs}>
+        <FilterButton />
+      </PageHeader>
 
       {error ? (
         <div className="text-center py-20 text-gray-400">
