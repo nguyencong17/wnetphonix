@@ -13,6 +13,7 @@ import { useDebounce } from "@/hooks/useDebounce";
 import AuthContext from "@/components/context/AuthContext";
 
 const NAV_LINKS = [
+  { name: "Mới cập nhật", href: "/moi-cap-nhat" },
   { name: "Phim bộ", href: "/phim-bo" },
   { name: "Phim lẻ", href: "/phim-le" },
   { name: "Hoạt hình", href: "/hoat-hinh" },
@@ -87,7 +88,7 @@ export const Header = () => {
 
             {/* Thanh Search PC */}
             <div className="hidden xl:block relative">
-              <form onSubmit={handleSubmit} className="relative w-[305px]">
+              <form onSubmit={handleSubmit} className="relative w-[230px] min-[1280px]:w-[305px]">
                 <button type="submit" aria-label="Tìm kiếm" className="absolute left-3 top-1/2 -translate-y-1/2 text-white/70 hover:text-white">
                   <MagnifyingGlassIcon className="h-[18px] w-[18px]" />
                 </button>
