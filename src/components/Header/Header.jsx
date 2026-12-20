@@ -11,12 +11,14 @@ import { mycountry, mygenres } from "@/apis/mydata";
 import { useDebounce } from "@/hooks/useDebounce";
 
 const NAV_LINKS = [
-  { name: "Trang Chủ", href: "/" },
   { name: "Phim bộ", href: "/phim-bo" },
   { name: "Phim lẻ", href: "/phim-le" },
-  { name: "TV shows", href: "/tvshows" },
-  { name: "Hoạt hình", href: "/cartoons" },
-  { name: "Phim đang chiếu", href: "/upcommings" },
+  { name: "Hoạt hình", href: "/hoat-hinh" },
+];
+
+const DROPDOWNS = [
+  { title: "Thể loại", basePath: "/theloai", data: mygenres, width: "w-[540px]" },
+  { title: "Quốc gia", basePath: "/quoc-gia", data: mycountry, width: "w-[440px]" },
 ];
 
 export const Header = () => {
@@ -27,6 +29,7 @@ export const Header = () => {
   const [searchResult, setSearchResult] = useState([]);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSearchPopupOpen, setIsSearchPopupOpen] = useState(false);
+  const [openMobileSection, setOpenMobileSection] = useState(null);
   
   const debouncedQuery = useDebounce(searchTerm, 500);
 
@@ -98,16 +101,45 @@ export const Header = () => {
                 </li>
               ))}
               
-              {[ {title: "Thể loại", data: mygenres}, {title: "Quốc gia", data: mycountry} ].map(dropdown => (
-                <li key={dropdown.title} className="group relative px-3 py-4 cursor-pointer text-gray-400 hover:text-white">
-                  <div className="flex items-center gap-1">{dropdown.title} <ChevronDownIcon className="h-4 w-4" /></div>
-                  <div className="hidden group-hover:grid grid-cols-4 absolute top-full left-[-150px] bg-[#111] w-[600px] p-6 shadow-2xl border-t-2 border-primary z-50 animate-in fade-in zoom-in-95 duration-200">
-                    {dropdown.data.map(item => (
-                      <Link key={item.id} href={`/list/${item.id}`} className="p-2 text-sm text-gray-400 hover:text-primary transition-colors">{item.name}</Link>
-                    ))}
-                  </div>
-                </li>
-              ))}
+              {DROPDOWNS.map(dropdown => {
+                const isActive = pathname.startsWith(`${dropdown.basePath}/`);
+                return (
+                  <li key={dropdown.title} className="group relative">
+                    <button
+                      type="button"
+                      aria-haspopup="true"
+                      className={`flex items-center gap-1 px-3 py-4 transition-colors group-hover:text-white ${isActive ? "text-white" : "text-gray-400"}`}
+                    >
+                      {dropdown.title}
+                      <ChevronDownIcon className="h-4 w-4 transition-transform duration-200 group-hover:rotate-180" />
+                    </button>
+
+                    {/* pt-2 là "cầu nối" để rê chuột từ nút xuống panel không bị đóng */}
+                    <div className="invisible opacity-0 translate-y-1 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-200 absolute left-1/2 -translate-x-1/2 top-full pt-2 z-50">
+                      <div className={`${dropdown.width} rounded-xl bg-[#181818] border border-white/10 shadow-2xl shadow-black/60 p-3`}>
+                        <p className="px-3 pt-1 pb-3 mb-2 border-b border-white/5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+                          {dropdown.title}
+                        </p>
+                        <div className="grid grid-cols-3 gap-1">
+                          {dropdown.data.map(item => {
+                            const href = `${dropdown.basePath}/${item.id}`;
+                            const selected = pathname === href;
+                            return (
+                              <Link
+                                key={item.id}
+                                href={href}
+                                className={`rounded-md px-3 py-2 text-sm whitespace-nowrap transition-colors ${selected ? "bg-red-500/10 text-red-500 font-semibold" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}
+                              >
+                                {item.name}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </div>
 
@@ -169,8 +201,8 @@ export const Header = () => {
 
       {/* MENU MOBILE OVERLAY */}
       {isMenuOpen && (
-        <div className="xl:hidden fixed inset-0 top-[70px] bg-black/95 z-[90] p-6 animate-in slide-in-from-right duration-300">
-          <ul className="flex flex-col gap-6 text-lg font-semibold text-right">
+        <div className="xl:hidden fixed inset-0 top-[70px] bg-[#0f0f0f] z-[90] p-6 overflow-y-auto animate-in slide-in-from-right duration-300">
+          <ul className="flex flex-col gap-6 text-lg font-semibold text-right pb-10">
             {NAV_LINKS.map(link => (
               <li key={link.href} onClick={() => setIsMenuOpen(false)} className="border-b border-white/5 pb-2">
                 <Link href={link.href} className={pathname === link.href ? "text-primary" : "text-white"}>
@@ -178,6 +210,39 @@ export const Header = () => {
                 </Link>
               </li>
             ))}
+
+            {DROPDOWNS.map(dropdown => {
+              const isOpen = openMobileSection === dropdown.title;
+              return (
+                <li key={dropdown.title} className="border-b border-white/5 pb-2">
+                  <button
+                    type="button"
+                    onClick={() => setOpenMobileSection(isOpen ? null : dropdown.title)}
+                    className="w-full flex items-center justify-end gap-2 text-white"
+                  >
+                    <ChevronDownIcon className={`h-5 w-5 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                    {dropdown.title}
+                  </button>
+                  {isOpen && (
+                    <div className="grid grid-cols-2 gap-2 mt-4 text-left">
+                      {dropdown.data.map(item => {
+                        const href = `${dropdown.basePath}/${item.id}`;
+                        return (
+                          <Link
+                            key={item.id}
+                            href={href}
+                            onClick={() => setIsMenuOpen(false)}
+                            className={`rounded-md px-3 py-2 text-sm font-medium ${pathname === href ? "bg-red-500/10 text-red-500" : "bg-white/5 text-gray-300"}`}
+                          >
+                            {item.name}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}

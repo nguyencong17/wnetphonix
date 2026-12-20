@@ -17,8 +17,8 @@ export const MovieFilter = () => {
   const handleFilter = () => {
     // Logic điều hướng linh hoạt: Bạn có thể thay đổi cách nối URL tại đây
     // Nếu tương lai API hỗ trợ lọc gộp (ví dụ: ?genre=...&year=...), bạn chỉ cần sửa hàm này
-    if (selected.genre) router.push(`/list/${selected.genre}`);
-    else if (selected.country) router.push(`/list/${selected.country}`);
+    if (selected.genre) router.push(`/theloai/${selected.genre}`);
+    else if (selected.country) router.push(`/quoc-gia/${selected.country}`);
     else if (selected.year) router.push(`/list/${selected.year}`);
   };
 
