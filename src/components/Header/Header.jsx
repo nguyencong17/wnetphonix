@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { MagnifyingGlassIcon, ChevronDownIcon } from "@heroicons/react/24/solid";
+import { UserIcon } from "@heroicons/react/24/outline";
 import { Menu, X } from "lucide-react";
 import Logo from "../../../public/logo/Logo.svg";
 import movieAPIs from "@/apis/movieAPIs";
@@ -17,8 +18,8 @@ const NAV_LINKS = [
 ];
 
 const DROPDOWNS = [
-  { title: "Thể loại", basePath: "/theloai", data: mygenres, width: "w-[540px]" },
   { title: "Quốc gia", basePath: "/quoc-gia", data: mycountry, width: "w-[440px]" },
+  { title: "Thể loại", basePath: "/theloai", data: mygenres, width: "w-[540px]" },
 ];
 
 export const Header = () => {
@@ -30,6 +31,15 @@ export const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSearchPopupOpen, setIsSearchPopupOpen] = useState(false);
   const [openMobileSection, setOpenMobileSection] = useState(null);
+  const [scrolled, setScrolled] = useState(false);
+
+  // Trang chủ: header trong suốt, cuộn xuống thì chuyển sang nền đặc
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 20);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   
   const debouncedQuery = useDebounce(searchTerm, 500);
 
@@ -54,112 +64,129 @@ export const Header = () => {
   }, [debouncedQuery]);
 
   const accessToken = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+  const isHome = pathname === "/";
+  const solidHeader = !isHome || scrolled;
 
   return (
-    <header className={`bg-[#141414] w-full z-50 transition-all ${pathname === "/" ? "fixed" : "sticky top-0 shadow-lg"}`}>
+    <header
+      className={`w-full z-50 transition-colors duration-300 ${isHome ? "fixed top-0" : "sticky top-0"} ${
+        solidHeader
+          ? "bg-[#111319]/95 backdrop-blur-md shadow-lg shadow-black/30"
+          : "bg-gradient-to-b from-black/80 via-black/40 to-transparent"
+      }`}
+    >
       <div className="container mx-auto px-4">
-        {/* Giữ nguyên flex-row để Logo luôn ở bên trái */}
-        <div className="flex flex-row items-center justify-between h-[70px]">
-          
-          {/* CỤM TRÁI: Logo -> Search -> Menu (PC) */}
-          <div className="flex items-center gap-6 flex-1">
-            <Link href="/" className="shrink-0">
-              <Image src={Logo} alt="Logo" width={120} height={40} priority />
-            </Link>
+        <div className="flex items-center h-[70px] gap-5">
+          {/* Logo */}
+          <Link href="/" className="shrink-0">
+            <Image src={Logo} alt="Logo" width={120} height={40} priority />
+          </Link>
 
-            {/* Thanh Search PC */}
-            <div className="hidden xl:block relative group">
-              <form onSubmit={handleSubmit} className="relative">
-                <input
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Tìm kiếm phim..."
-                  className="bg-white/10 text-sm border border-white/20 rounded-full py-2 px-4 pr-10 w-[200px] focus:w-[300px] focus:border-primary outline-none transition-all"
-                />
-                <button type="submit" className="absolute right-3 top-1/2 -translate-y-1/2 opacity-60 hover:opacity-100">
-                  <MagnifyingGlassIcon className="h-5 w-5" />
-                </button>
-              </form>
-              
-              {searchResult.length > 0 && (
-                <ul className="absolute top-full mt-2 bg-[#1a1a1a] w-[350px] rounded-lg shadow-2xl border border-white/10 overflow-hidden z-[60]">
-                  {searchResult.slice(0, 6).map(movie => (
-                    <li key={movie.id} onClick={() => { router.push(`/movie/${movie.slug}`); setSearchResult([]); }} className="flex gap-3 p-3 hover:bg-white/5 cursor-pointer items-center border-b border-white/5">
-                      <img src={movie.poster_url} className="w-10 h-14 object-cover rounded" alt="p" />
-                      <span className="text-sm truncate text-white">{movie.title || movie.name}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+          {/* Thanh Search PC */}
+          <div className="hidden xl:block relative">
+            <form onSubmit={handleSubmit} className="relative w-[305px]">
+              <button type="submit" aria-label="Tìm kiếm" className="absolute left-3 top-1/2 -translate-y-1/2 text-white/70 hover:text-white">
+                <MagnifyingGlassIcon className="h-[18px] w-[18px]" />
+              </button>
+              <input
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Tìm kiếm phim, diễn viên..."
+                className="w-full h-[42px] rounded-md bg-white/[0.086] border border-transparent pl-10 pr-[72px] text-[13px] text-white placeholder:text-white/50 outline-none focus:border-white/20 focus:bg-white/[0.12] transition-colors"
+              />
+              <Link
+                href="/phim-le"
+                className="absolute right-2 top-1/2 -translate-y-1/2 h-[26px] flex items-center rounded px-2 text-[11px] font-medium text-white bg-[rgba(122,124,138,0.56)] hover:bg-[rgba(122,124,138,0.8)] transition-colors"
+              >
+                Bộ lọc
+              </Link>
+            </form>
 
-            {/* Menu điều hướng PC */}
-            <ul className="hidden xl:flex items-center text-[13px] font-medium">
-              {NAV_LINKS.map(link => (
-                <li key={link.href} className={`px-3 py-4 hover:text-white transition-colors ${pathname === link.href ? "text-white border-b-2 border-primary" : "text-gray-400"}`}>
-                  <Link href={link.href}>{link.name}</Link>
-                </li>
-              ))}
-              
-              {DROPDOWNS.map(dropdown => {
-                const isActive = pathname.startsWith(`${dropdown.basePath}/`);
-                return (
-                  <li key={dropdown.title} className="group relative">
-                    <button
-                      type="button"
-                      aria-haspopup="true"
-                      className={`flex items-center gap-1 px-3 py-4 transition-colors group-hover:text-white ${isActive ? "text-white" : "text-gray-400"}`}
-                    >
-                      {dropdown.title}
-                      <ChevronDownIcon className="h-4 w-4 transition-transform duration-200 group-hover:rotate-180" />
-                    </button>
-
-                    {/* pt-2 là "cầu nối" để rê chuột từ nút xuống panel không bị đóng */}
-                    <div className="invisible opacity-0 translate-y-1 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-200 absolute left-1/2 -translate-x-1/2 top-full pt-2 z-50">
-                      <div className={`${dropdown.width} rounded-xl bg-[#181818] border border-white/10 shadow-2xl shadow-black/60 p-3`}>
-                        <p className="px-3 pt-1 pb-3 mb-2 border-b border-white/5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
-                          {dropdown.title}
-                        </p>
-                        <div className="grid grid-cols-3 gap-1">
-                          {dropdown.data.map(item => {
-                            const href = `${dropdown.basePath}/${item.id}`;
-                            const selected = pathname === href;
-                            return (
-                              <Link
-                                key={item.id}
-                                href={href}
-                                className={`rounded-md px-3 py-2 text-sm whitespace-nowrap transition-colors ${selected ? "bg-red-500/10 text-red-500 font-semibold" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}
-                              >
-                                {item.name}
-                              </Link>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
+            {searchResult.length > 0 && (
+              <ul className="absolute top-full mt-2 bg-[#1a1a1a] w-[350px] rounded-lg shadow-2xl border border-white/10 overflow-hidden z-[60]">
+                {searchResult.slice(0, 6).map(movie => (
+                  <li key={movie.slug} onClick={() => { router.push(`/movie/${movie.slug}`); setSearchResult([]); }} className="flex gap-3 p-3 hover:bg-white/5 cursor-pointer items-center border-b border-white/5">
+                    <img src={movie.thumb_url || movie.poster_url} className="w-10 h-14 object-cover rounded" alt="" />
+                    <span className="text-sm truncate text-white">{movie.title || movie.name}</span>
                   </li>
-                );
-              })}
-            </ul>
+                ))}
+              </ul>
+            )}
           </div>
 
-          {/* CỤM PHẢI: Account + Mobile Icons */}
-          <div className="flex items-center gap-4">
-            <div className="hidden xl:block">
-              <Link href={accessToken ? "/logout" : "/login"} className="flex flex-col items-center opacity-70 hover:opacity-100 transition">
-                <span className="text-[11px] font-bold uppercase">{accessToken ? "Thoát" : "Tài khoản"}</span>
-              </Link>
-            </div>
+          {/* Menu điều hướng PC: nằm ngay cạnh thanh tìm kiếm */}
+          <ul className="hidden xl:flex items-center gap-1 text-[13px] font-medium">
+            {DROPDOWNS.map(dropdown => {
+              const isActive = pathname.startsWith(`${dropdown.basePath}/`);
+              return (
+                <li key={dropdown.title} className="group relative">
+                  <button
+                    type="button"
+                    aria-haspopup="true"
+                    className={`flex items-center gap-1.5 px-2 py-[7px] transition-colors ${isActive ? "text-red-500" : "text-white/90 group-hover:text-white"}`}
+                  >
+                    {dropdown.title}
+                    <svg viewBox="0 0 10 6" className="h-[6px] w-[10px] transition-transform duration-200 group-hover:rotate-180" aria-hidden="true">
+                      <path d="M0 0h10L5 6z" fill="currentColor" />
+                    </svg>
+                  </button>
 
-            {/* Mobile Icons (Luôn nằm bên phải) */}
-            <div className="xl:hidden flex items-center gap-4">
-              <button onClick={() => setIsSearchPopupOpen(true)} className="p-1">
-                <MagnifyingGlassIcon className="h-6 w-6 text-white" />
-              </button>
-              <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="p-1">
-                {isMenuOpen ? <X size={26} className="text-white" /> : <Menu size={26} className="text-white" />}
-              </button>
-            </div>
+                  {/* pt-3 là "cầu nối" để rê chuột từ nút xuống panel không bị đóng */}
+                  <div className="invisible opacity-0 translate-y-1 group-hover:visible group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:visible group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-200 absolute left-1/2 -translate-x-1/2 top-full pt-3 z-50">
+                    <div className={`${dropdown.width} rounded-xl bg-[#181818] border border-white/10 shadow-2xl shadow-black/60 p-3`}>
+                      <p className="px-3 pt-1 pb-3 mb-2 border-b border-white/5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+                        {dropdown.title}
+                      </p>
+                      <div className="grid grid-cols-3 gap-1">
+                        {dropdown.data.map(item => {
+                          const href = `${dropdown.basePath}/${item.id}`;
+                          const selected = pathname === href;
+                          return (
+                            <Link
+                              key={item.id}
+                              href={href}
+                              className={`rounded-md px-3 py-2 text-sm whitespace-nowrap transition-colors ${selected ? "bg-red-500/10 text-red-500 font-semibold" : "text-gray-300 hover:bg-white/5 hover:text-white"}`}
+                            >
+                              {item.name}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+
+            {NAV_LINKS.map(link => (
+              <li key={link.href}>
+                <Link
+                  href={link.href}
+                  className={`block px-2 py-[7px] transition-colors ${pathname === link.href ? "text-red-500" : "text-white/90 hover:text-white"}`}
+                >
+                  {link.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          {/* Nút tài khoản PC */}
+          <Link
+            href={accessToken ? "/logout" : "/login"}
+            className="hidden xl:flex ml-auto items-center gap-2 h-9 px-4 rounded-full bg-white text-zinc-950 text-[13px] font-semibold hover:bg-white/90 transition-colors shrink-0"
+          >
+            <UserIcon className="h-[18px] w-[18px]" />
+            {accessToken ? "Đăng xuất" : "Thành viên"}
+          </Link>
+
+          {/* Mobile Icons */}
+          <div className="xl:hidden flex items-center gap-4 ml-auto">
+            <button onClick={() => setIsSearchPopupOpen(true)} className="p-1" aria-label="Tìm kiếm">
+              <MagnifyingGlassIcon className="h-6 w-6 text-white" />
+            </button>
+            <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="p-1" aria-label="Menu">
+              {isMenuOpen ? <X size={26} className="text-white" /> : <Menu size={26} className="text-white" />}
+            </button>
           </div>
         </div>
       </div>
