@@ -2,7 +2,7 @@ export const mygenres = [
   { id: "hanh-dong", name: "Hành Động" },
   { id: "phieu-luu", name: "Phiêu Lưu" },
   { id: "hoat-hinh", name: "Hoạt Hình" },
-  { id: "hai", name: "Hài" },
+  { id: "phim-hai", name: "Hài" },
   { id: "hinh-su", name: "Hình Sự" },
   { id: "tai-lieu", name: "Tài Liệu" },
   { id: "chinh-kich", name: "Chính Kịch" },
@@ -10,7 +10,7 @@ export const mygenres = [
   { id: "gia-tuong", name: "Giả Tưởng" },
   { id: "lich-su", name: "Lịch Sử" },
   { id: "kinh-di", name: "Kinh Dị" },
-  { id: "nhac", name: "Nhạc" },
+  { id: "phim-nhac", name: "Nhạc" },
   { id: "bi-an", name: "Bí Ẩn" },
   { id: "lang-man", name: "Lãng Mạn" },
   { id: "khoa-hoc-vien-tuong", name: "Khoa Học Viễn Tưởng" },
@@ -24,7 +24,7 @@ export const mygenres = [
 ];
 
 export const mycountry = [
-  { id: "au-my", name: "Âu Mỹ" },
+  { id: "my", name: "Âu Mỹ" },
   { id: "anh", name: "Anh" },
   { id: "trung-quoc", name: "Trung Quốc" },
   { id: "indonesia", name: "Indonesia" },
