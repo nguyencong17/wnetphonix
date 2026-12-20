@@ -2,10 +2,10 @@ import { getHomeData } from "@/apis/homeData";
 import { HeroBanner } from "@/components/Home/HeroBanner";
 import { TopicTiles } from "@/components/Home/TopicTiles";
 import { CountryRows } from "@/components/Home/CountryRows";
-import { NewlyUpdated } from "@/components/Home/NewlyUpdated";
+import { MovieGridSection } from "@/components/Home/MovieGridSection";
 
 export default async function Home() {
-  const { heroMovies, newlyUpdated, countryRows } = await getHomeData();
+  const { heroMovies, newlyUpdated, anime, countryRows } = await getHomeData();
 
   return (
     <>
@@ -17,7 +17,20 @@ export default async function Home() {
       )}
       <TopicTiles />
       <CountryRows rows={countryRows} />
-      <NewlyUpdated movies={newlyUpdated} />
+      <MovieGridSection
+        title="Mới cập nhật"
+        href="/moi-cap-nhat"
+        movies={newlyUpdated}
+        // 12 phim: chia đều cho 2/3/4/6 cột
+        gridClassName="grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
+      />
+      <MovieGridSection
+        title="Hoạt hình chọn lọc"
+        href="/hoat-hinh"
+        movies={anime}
+        // 6 phim: 1 hàng trên desktop, chia đều cho 2/3/6 cột
+        gridClassName="grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"
+      />
     </>
   );
 }

@@ -5,6 +5,7 @@ import { uniqueBySlug } from "@/lib/utils";
 const REVALIDATE_SECONDS = 300;
 const HERO_COUNT = 6;
 const NEWLY_UPDATED_COUNT = 12;
+const ANIME_COUNT = 6;
 
 const COUNTRY_ROWS = [
   { slug: "trung-quoc", title: "Trung Quốc", subtitle: "Mới cập nhật", accent: "text-amber-300" },
@@ -48,16 +49,28 @@ function pickHeroMovies(featureFilms) {
   ].slice(0, HERO_COUNT);
 }
 
+/** Bỏ những phim đã xuất hiện ở các khối phía trên để mỗi khối đều có phim mới. */
+const excluding = (movies, shown) => {
+  const shownSlugs = new Set(shown.map((m) => m.slug));
+  return movies.filter((m) => !shownSlugs.has(m.slug));
+};
+
 export async function getHomeData() {
-  const [featureFilms, newlyUpdated, ...countryLists] = await Promise.all([
+  const [featureFilms, newlyUpdatedList, animeList, ...countryLists] = await Promise.all([
     fetchPages("danh-sach/phim-le", 2),
     fetchPages("phim-moi-cap-nhat", 2),
+    fetchPages("danh-sach/hoat-hinh", 2),
     ...COUNTRY_ROWS.map((c) => fetchFilms(`quoc-gia/${c.slug}?page=1`)),
   ]);
 
+  const heroMovies = pickHeroMovies(featureFilms);
+  const newlyUpdated = newlyUpdatedList.slice(0, NEWLY_UPDATED_COUNT);
+
   return {
-    heroMovies: pickHeroMovies(featureFilms),
-    newlyUpdated: newlyUpdated.slice(0, NEWLY_UPDATED_COUNT),
+    heroMovies,
+    newlyUpdated,
+    // "Chọn lọc": hoạt hình mới nhưng chưa hiện ở hero hay khối Mới cập nhật
+    anime: excluding(animeList, [...heroMovies, ...newlyUpdated]).slice(0, ANIME_COUNT),
     countryRows: COUNTRY_ROWS.map(({ slug, ...row }, i) => ({
       ...row,
       href: `/quoc-gia/${slug}`,
