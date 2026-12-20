@@ -9,6 +9,11 @@ const movieAPIs = {
     return axiosClient.get(url);
   },
 
+  // Phim mới cập nhật (mọi định dạng)
+  getNewlyUpdated(page = 1) {
+    return axiosClient.get(`/films/phim-moi-cap-nhat?page=${page}`);
+  },
+
   // Lấy chi tiết một bộ phim
   getMovieDetail(slug) {
     const url = `/film/${slug}`;

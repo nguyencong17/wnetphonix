@@ -2,6 +2,7 @@
 import { Card } from "@/components/Card/Card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEffect, useState } from "react";
+import { uniqueBySlug } from "@/lib/utils";
 
 // API Nguồn C trả 10 phim mỗi trang; gộp 4 trang API thành 1 trang hiển thị.
 const API_PAGES_PER_PAGE = 4;
@@ -37,12 +38,7 @@ export function PagedMovieList({ title, fetchPage }) {
         const apiTotalPages = responses[0].data?.paginate?.total_page || 1;
         setTotalPages(Math.max(1, Math.ceil(apiTotalPages / API_PAGES_PER_PAGE)));
 
-        // Gộp và lọc trùng theo slug để tránh lỗi key React
-        const seen = new Set();
-        const items = responses
-          .flatMap((res) => res.data?.items || [])
-          .filter((item) => !seen.has(item.slug) && seen.add(item.slug));
-        setMovies(items);
+        setMovies(uniqueBySlug(responses.flatMap((res) => res.data?.items || [])));
       } catch (err) {
         console.error(`Lỗi tải danh sách "${title}":`, err);
         if (!cancelled) setError(true);
