@@ -9,14 +9,16 @@ module.exports = {
   ],
   prefix: "",
   theme: {
+    // Full width trên mọi màn hình (không giới hạn max-width); khoảng đệm hai bên
+    // tăng dần theo màn hình, xem plugin "container-padding" bên dưới.
     container: {
       center: true,
-      padding: {
-        DEFAULT: "1rem",
-      }
+      padding: "1rem",
+      screens: {},
     },
     extend: {
       screens: {
+        '3xl': '2400px',
         '2xl': '1800px',
         'xl': '1200px',
         'lg': '992px',
@@ -68,5 +70,14 @@ module.exports = {
       };
       addUtilities(newUtilities);
   },
+    // container-padding
+    function ({ addComponents, theme }) {
+      addComponents({
+        ".container": {
+          [`@media (min-width: ${theme("screens.lg")})`]: { paddingLeft: "2rem", paddingRight: "2rem" },
+          [`@media (min-width: ${theme("screens.3xl")})`]: { paddingLeft: "3rem", paddingRight: "3rem" },
+        },
+      });
+    },
   ],
 }

@@ -48,7 +48,7 @@ export function HeroBanner({ movies }) {
       <div className="absolute inset-0 bg-gradient-to-r from-[#111319] via-[#111319]/70 to-transparent" />
       <div className="absolute inset-0 bg-gradient-to-t from-[#111319] via-transparent to-black/30" />
 
-      <div className="relative h-full container mx-auto px-4 flex items-end pb-12 md:pb-16">
+      <div className="relative h-full container flex items-end pb-12 md:pb-16">
         <div className="w-full flex items-end justify-between gap-8">
           {/* Thông tin phim */}
           <div key={movie.slug} className="max-w-xl animate-in fade-in slide-in-from-bottom-2 duration-700">

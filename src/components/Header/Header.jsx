@@ -77,7 +77,7 @@ export const Header = () => {
           : "bg-gradient-to-b from-black/80 via-black/40 to-transparent"
       }`}
     >
-      <div className="container mx-auto px-4">
+      <div className="container">
         <div className="flex items-center h-[70px] gap-5">
           {/* Logo */}
           <Link href="/" className="shrink-0">

@@ -92,7 +92,7 @@ export function CountryRows({ rows }) {
   if (!visibleRows.length) return null;
 
   return (
-    <section className="container mx-auto px-4 pb-10">
+    <section className="container pb-10">
       <div className="rounded-2xl border border-white/5 bg-gradient-to-b from-white/[0.04] to-white/[0.01] p-5 md:p-8 flex flex-col gap-10">
         {visibleRows.map((row) => (
           <MovieRow key={row.href} row={row} />

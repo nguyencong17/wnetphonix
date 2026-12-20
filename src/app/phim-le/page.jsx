@@ -49,14 +49,14 @@ function Phimle() {
   }, [allMovies, currentPage]);
 
   return (
-    <div className="py-[32px] container mx-auto px-4">
+    <div className="py-[32px] container">
       <h4 className="mb-6 text-2xl font-bold">Phim Lẻ</h4>
       <MovieFilter /> 
       
       {loading && allMovies.length < currentPage * ITEMS_PER_PAGE ? (
         <div className="text-center py-20 animate-pulse text-gray-500">Đang tải dữ liệu phim...</div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-4">
           {displayMovies.map((item, index) => (
             <Card key={item.id || index} movie={item} />
           ))}

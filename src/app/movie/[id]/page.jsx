@@ -72,7 +72,7 @@ const DetailMovie = ({ params }) => {
       {/* ✅ LOGIC MỚI: iframe luôn tồn tại trong DOM, ẩn/hiện bằng CSS */}
       {/* KHÔNG dùng {isPlaying && <iframe>} vì unmount/remount sẽ reload video */}
       <div className={`w-full bg-black shadow-2xl ${isPlaying ? "block animate-in fade-in duration-500" : "hidden"}`}>
-        <div className="container mx-auto">
+        <div className="container">
           <div className="relative pt-[56.25%] w-full bg-black">
             <iframe
               ref={iframeRef}
@@ -92,7 +92,7 @@ const DetailMovie = ({ params }) => {
           </div>
         )}
 
-        <div className="container mx-auto px-4 relative z-10">
+        <div className="container relative z-10">
           <div className="flex flex-col md:flex-row gap-10 items-center md:items-end">
 
             {/* Thumbnail */}
@@ -138,7 +138,7 @@ const DetailMovie = ({ params }) => {
       </div>
 
       {/* ── TABS + CONTENT ── */}
-      <div className="container mx-auto px-4 py-12">
+      <div className="container py-12">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
           <div className="lg:col-span-8">
 

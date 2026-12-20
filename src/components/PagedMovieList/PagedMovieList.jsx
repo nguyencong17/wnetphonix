@@ -57,7 +57,7 @@ export function PagedMovieList({ title, fetchPage }) {
   }, [currentPage, reloadKey]);
 
   return (
-    <div className="container mx-auto px-4 py-10">
+    <div className="container py-10">
       <h4 className="text-xl font-bold mb-6 uppercase border-l-4 border-red-500 pl-3">
         {title}
       </h4>

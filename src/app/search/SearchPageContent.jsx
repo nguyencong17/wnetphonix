@@ -47,10 +47,10 @@ function SearchPage() {
     fetchSearchData(newPage);
   };
 
-  if (!keyword) return <div className="container mx-auto p-20 text-center">Vui lòng nhập từ khóa tìm kiếm...</div>;
+  if (!keyword) return <div className="container py-20 text-center">Vui lòng nhập từ khóa tìm kiếm...</div>;
 
   return (
-    <div className="container mx-auto px-4 py-8 min-h-screen">
+    <div className="container py-8 min-h-screen">
       <h1 className="text-2xl mb-8 border-l-4 border-red-600 pl-4 uppercase font-black">
         Kết quả cho: <span className="text-red-500 italic">&ldquo;{keyword}&rdquo;</span>
       </h1>
