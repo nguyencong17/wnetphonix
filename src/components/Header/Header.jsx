@@ -79,45 +79,47 @@ export const Header = () => {
     >
       <div className="container">
         <div className="flex items-center h-[70px] gap-5">
-          {/* Logo */}
-          <Link href="/" className="shrink-0">
-            <Image src={Logo} alt="Logo" width={120} height={40} priority />
-          </Link>
+          {/* Phần 1: logo + thanh tìm kiếm (trái) */}
+          <div className="flex items-center gap-5 xl:flex-1 xl:basis-0 xl:min-w-max">
+            <Link href="/" className="shrink-0">
+              <Image src={Logo} alt="Logo" width={120} height={40} priority />
+            </Link>
 
-          {/* Thanh Search PC */}
-          <div className="hidden xl:block relative">
-            <form onSubmit={handleSubmit} className="relative w-[305px]">
-              <button type="submit" aria-label="Tìm kiếm" className="absolute left-3 top-1/2 -translate-y-1/2 text-white/70 hover:text-white">
-                <MagnifyingGlassIcon className="h-[18px] w-[18px]" />
-              </button>
-              <input
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Tìm kiếm phim, diễn viên..."
-                className="w-full h-[42px] rounded-md bg-white/[0.086] border border-transparent pl-10 pr-[72px] text-[13px] text-white placeholder:text-white/50 outline-none focus:border-white/20 focus:bg-white/[0.12] transition-colors"
-              />
-              <Link
-                href="/phim-le"
-                className="absolute right-2 top-1/2 -translate-y-1/2 h-[26px] flex items-center rounded px-2 text-[11px] font-medium text-white bg-[rgba(122,124,138,0.56)] hover:bg-[rgba(122,124,138,0.8)] transition-colors"
-              >
-                Bộ lọc
-              </Link>
-            </form>
+            {/* Thanh Search PC */}
+            <div className="hidden xl:block relative">
+              <form onSubmit={handleSubmit} className="relative w-[305px]">
+                <button type="submit" aria-label="Tìm kiếm" className="absolute left-3 top-1/2 -translate-y-1/2 text-white/70 hover:text-white">
+                  <MagnifyingGlassIcon className="h-[18px] w-[18px]" />
+                </button>
+                <input
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Tìm kiếm phim, diễn viên..."
+                  className="w-full h-[42px] rounded-md bg-white/[0.086] border border-transparent pl-10 pr-[72px] text-[13px] text-white placeholder:text-white/50 outline-none focus:border-white/20 focus:bg-white/[0.12] transition-colors"
+                />
+                <Link
+                  href="/phim-le"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 h-[26px] flex items-center rounded px-2 text-[11px] font-medium text-white bg-[rgba(122,124,138,0.56)] hover:bg-[rgba(122,124,138,0.8)] transition-colors"
+                >
+                  Bộ lọc
+                </Link>
+              </form>
 
-            {searchResult.length > 0 && (
-              <ul className="absolute top-full mt-2 bg-[#1a1a1a] w-[350px] rounded-lg shadow-2xl border border-white/10 overflow-hidden z-[60]">
-                {searchResult.slice(0, 6).map(movie => (
-                  <li key={movie.slug} onClick={() => { router.push(`/movie/${movie.slug}`); setSearchResult([]); }} className="flex gap-3 p-3 hover:bg-white/5 cursor-pointer items-center border-b border-white/5">
-                    <img src={movie.thumb_url || movie.poster_url} className="w-10 h-14 object-cover rounded" alt="" />
-                    <span className="text-sm truncate text-white">{movie.title || movie.name}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+              {searchResult.length > 0 && (
+                <ul className="absolute top-full mt-2 bg-[#1a1a1a] w-[350px] rounded-lg shadow-2xl border border-white/10 overflow-hidden z-[60]">
+                  {searchResult.slice(0, 6).map(movie => (
+                    <li key={movie.slug} onClick={() => { router.push(`/movie/${movie.slug}`); setSearchResult([]); }} className="flex gap-3 p-3 hover:bg-white/5 cursor-pointer items-center border-b border-white/5">
+                      <img src={movie.thumb_url || movie.poster_url} className="w-10 h-14 object-cover rounded" alt="" />
+                      <span className="text-sm truncate text-white">{movie.title || movie.name}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
 
-          {/* Menu điều hướng PC: nằm ngay cạnh thanh tìm kiếm */}
-          <ul className="hidden xl:flex items-center gap-1 text-[13px] font-medium">
+          {/* Phần 2: menu điều hướng (giữa) */}
+          <ul className="hidden xl:flex items-center gap-3 text-[15px] font-normal">
             {DROPDOWNS.map(dropdown => {
               const isActive = pathname.startsWith(`${dropdown.basePath}/`);
               return (
@@ -172,14 +174,16 @@ export const Header = () => {
             ))}
           </ul>
 
-          {/* Nút tài khoản PC */}
-          <Link
-            href={isLoggedIn ? "/logout" : "/login"}
-            className="hidden xl:flex ml-auto items-center gap-2 h-9 px-4 rounded-full bg-white text-zinc-950 text-[13px] font-semibold hover:bg-white/90 transition-colors shrink-0"
-          >
-            <UserIcon className="h-[18px] w-[18px]" />
-            {isLoggedIn ? "Đăng xuất" : "Thành viên"}
-          </Link>
+          {/* Phần 3: nút tài khoản (phải) */}
+          <div className="hidden xl:flex flex-1 basis-0 justify-end">
+            <Link
+              href={isLoggedIn ? "/logout" : "/login"}
+              className="flex items-center gap-2 h-9 px-4 rounded-full bg-white text-zinc-950 text-[13px] font-semibold hover:bg-white/90 transition-colors shrink-0"
+            >
+              <UserIcon className="h-[18px] w-[18px]" />
+              {isLoggedIn ? "Đăng xuất" : "Thành viên"}
+            </Link>
+          </div>
 
           {/* Mobile Icons */}
           <div className="xl:hidden flex items-center gap-4 ml-auto">
