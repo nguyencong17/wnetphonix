@@ -22,12 +22,12 @@ function SearchPage() {
     try {
       const res = await movieAPIs.searchMovies(keyword, page);
       if (res.data.status === "success") {
-        const { items, params } = res.data;
+        const { items, paginate } = res.data;
         setMovies(items || []);
-        // Lấy thông tin phân trang từ params.pagination của API Nguonc
+        // API Nguồn C trả phân trang trong "paginate"
         setPagination({
           currentPage: page,
-          totalPages: Math.ceil(params.pagination.totalItems / params.pagination.totalItemsPerPage) || 1
+          totalPages: paginate?.total_page || 1,
         });
       }
     } catch (error) {
@@ -52,7 +52,7 @@ function SearchPage() {
   return (
     <div className="container mx-auto px-4 py-8 min-h-screen">
       <h1 className="text-2xl mb-8 border-l-4 border-red-600 pl-4 uppercase font-black">
-        Kết quả cho: <span className="text-red-500 italic">"{keyword}"</span>
+        Kết quả cho: <span className="text-red-500 italic">&ldquo;{keyword}&rdquo;</span>
       </h1>
 
       {loading ? (

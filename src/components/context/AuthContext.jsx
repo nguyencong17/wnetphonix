@@ -26,8 +26,8 @@ export const AuthProvider = ({ children }) => {
       }
       setUser(true);
       console.log("Đăng nhập thành công:", res.data);
-      // Chuyển hướng sang trang logout
-      router.push("/movies");
+      // Đăng nhập xong quay về trang chủ
+      router.push("/");
     } catch (error) {
       console.error("Lỗi đăng nhập:", error.response?.data?.message);
     }

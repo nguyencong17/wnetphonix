@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useContext } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -10,6 +10,7 @@ import Logo from "../../../public/logo/Logo.svg";
 import movieAPIs from "@/apis/movieAPIs";
 import { mycountry, mygenres } from "@/apis/mydata";
 import { useDebounce } from "@/hooks/useDebounce";
+import AuthContext from "@/components/context/AuthContext";
 
 const NAV_LINKS = [
   { name: "Phim bộ", href: "/phim-bo" },
@@ -63,7 +64,8 @@ export const Header = () => {
       .catch(console.error);
   }, [debouncedQuery]);
 
-  const accessToken = typeof window !== "undefined" ? localStorage.getItem("token") : null;
+  // Lấy trạng thái đăng nhập từ AuthContext (đọc localStorage sau khi mount) để tránh lỗi hydration
+  const { user: isLoggedIn } = useContext(AuthContext);
   const isHome = pathname === "/";
   const solidHeader = !isHome || scrolled;
 
@@ -172,11 +174,11 @@ export const Header = () => {
 
           {/* Nút tài khoản PC */}
           <Link
-            href={accessToken ? "/logout" : "/login"}
+            href={isLoggedIn ? "/logout" : "/login"}
             className="hidden xl:flex ml-auto items-center gap-2 h-9 px-4 rounded-full bg-white text-zinc-950 text-[13px] font-semibold hover:bg-white/90 transition-colors shrink-0"
           >
             <UserIcon className="h-[18px] w-[18px]" />
-            {accessToken ? "Đăng xuất" : "Thành viên"}
+            {isLoggedIn ? "Đăng xuất" : "Thành viên"}
           </Link>
 
           {/* Mobile Icons */}

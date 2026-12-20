@@ -33,7 +33,7 @@ const movieAPIs = {
 
   // Tìm kiếm phim
   searchMovies(keyword, page = 1) {
-    const url = `/films/search?keyword=${keyword}&page=${page}`;
+    const url = `/films/search?keyword=${encodeURIComponent(keyword)}&page=${page}`;
     return axiosClient.get(url);
   },
 };
