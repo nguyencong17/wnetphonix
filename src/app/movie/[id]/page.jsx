@@ -3,6 +3,7 @@ import movieAPIs from "@/apis/movieAPIs";
 import { useEffect, useMemo, useState, useRef, useCallback } from "react";
 import { InformationCircleIcon, ListBulletIcon } from "@heroicons/react/24/outline";
 import { PlayIcon, PlusIcon, ShareIcon, UsersIcon } from "@heroicons/react/24/solid";
+import { useWatchHistory } from "@/hooks/useWatchHistory";
 
 const DetailMovie = ({ params }) => {
   const slug = params.id;
@@ -15,6 +16,11 @@ const DetailMovie = ({ params }) => {
   const iframeRef = useRef(null);
   const currentUrlRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false); // chỉ để toggle UI (boolean)
+  // Tập đang phát: { serverIndex, episodeIndex } — dùng để tô sáng nút tập và ghi lịch sử
+  const [activeEpisode, setActiveEpisode] = useState(null);
+  // Lịch sử xem lấy từ server nên tập đã xem ở thiết bị khác cũng hiện ở đây
+  const { ready: authReady, items: historyItems, save: saveHistory } = useWatchHistory();
+  const resumedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -48,20 +54,73 @@ const DetailMovie = ({ params }) => {
     };
   }, [movie]);
 
-  // ✅ LOGIC MỚI: Không set state URL → không re-render → iframe không remount
-  const handleSelectEpisode = useCallback((url) => {
+  // iframe luôn giữ src="about:blank" trong JSX nên re-render không làm nó tải lại;
+  // src thật được gán trực tiếp qua ref.
+  const handleSelectEpisode = useCallback((serverIndex, episodeIndex) => {
+    const server = movieData?.episodes[serverIndex];
+    const episode = server?.items?.[episodeIndex];
+    const url = episode?.embed;
     if (!url || currentUrlRef.current === url) return;
     currentUrlRef.current = url;
 
-    // Cập nhật src iframe trực tiếp qua DOM ref — không qua React state
     if (iframeRef.current) {
       iframeRef.current.src = url;
     }
 
-    // Chỉ set isPlaying 1 lần duy nhất để hiển thị iframe
-    setIsPlaying((prev) => (prev ? prev : true));
+    setActiveEpisode({ serverIndex, episodeIndex });
+    setIsPlaying(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, []);
+
+    // Ghi vào "Tiếp tục xem" của tài khoản đang đăng nhập (khách thì bỏ qua)
+    saveHistory({
+      slug,
+      name: movie.name,
+      original_name: movie.original_name,
+      thumb_url: movie.thumb_url,
+      poster_url: movie.poster_url,
+      serverIndex,
+      episodeIndex,
+      episodeName: episode.name,
+      episodeSlug: episode.slug || episode.name,
+      totalEpisodes: server.items.length,
+    });
+  }, [movieData, movie, slug, saveHistory]);
+
+  const findEpisode = useCallback((serverIndex, episodeSlug) => {
+    const server = movieData?.episodes[serverIndex];
+    const episodeIndex = server?.items?.findIndex((ep) => (ep.slug || ep.name) === episodeSlug) ?? -1;
+    return episodeIndex >= 0 ? { serverIndex, episodeIndex } : null;
+  }, [movieData]);
+
+  // Tập đã xem lần trước của tài khoản này (cho nút "Xem tiếp")
+  const lastWatched = useMemo(() => {
+    const item = historyItems.find((i) => i.slug === slug);
+    const found = item && findEpisode(Number(item.serverIndex) || 0, item.episodeSlug);
+    return found ? { ...found, episodeName: item.episodeName } : null;
+  }, [historyItems, slug, findEpisode]);
+
+  // Mở từ "Tiếp tục xem" (?tap=...&sv=...) thì tự phát đúng tập đó
+  useEffect(() => {
+    if (!movieData || !authReady || resumedRef.current) return;
+    resumedRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const episodeSlug = params.get("tap");
+    if (!episodeSlug) return;
+    const found = findEpisode(Number(params.get("sv")) || 0, episodeSlug);
+    if (found) handleSelectEpisode(found.serverIndex, found.episodeIndex);
+  }, [movieData, authReady, findEpisode, handleSelectEpisode]);
+
+  const handlePlayButton = () => {
+    if (isPlaying) return;
+    if (lastWatched) handleSelectEpisode(lastWatched.serverIndex, lastWatched.episodeIndex);
+    else handleSelectEpisode(0, 0);
+  };
+
+  const playButtonLabel = isPlaying
+    ? "ĐANG PHÁT"
+    : lastWatched
+      ? `XEM TIẾP ${/^\d+$/.test(lastWatched.episodeName || "") ? `TẬP ${lastWatched.episodeName}` : ""}`.trim()
+      : "XEM PHIM";
 
   if (loading) return <div className="min-h-screen bg-[#060606] flex items-center justify-center">Đang tải...</div>;
   if (!movie) return <div className="text-white text-center p-20">Không tìm thấy phim.</div>;
@@ -119,11 +178,11 @@ const DetailMovie = ({ params }) => {
 
               <div className="flex gap-4 justify-center md:justify-start">
                 <button
-                  onClick={() => handleSelectEpisode(movieData.episodes[0]?.items[0]?.embed)}
+                  onClick={handlePlayButton}
                   className="flex items-center gap-2 bg-[#E50914] px-8 py-3 rounded-lg font-bold hover:scale-105 transition shadow-lg shadow-red-600/20"
                 >
                   <PlayIcon className="w-5 h-5" />
-                  {isPlaying ? "ĐANG PHÁT" : "XEM PHIM"}
+                  {playButtonLabel}
                 </button>
                 <button className="p-3 bg-zinc-800/40 rounded-lg border border-white/10 hover:bg-zinc-700 transition">
                   <PlusIcon className="w-6 h-6" />
@@ -183,9 +242,9 @@ const DetailMovie = ({ params }) => {
                         {server.items.map((ep, i) => (
                           <button
                             key={i}
-                            onClick={() => handleSelectEpisode(ep.embed)}
+                            onClick={() => handleSelectEpisode(idx, i)}
                             className={`py-2.5 rounded font-bold text-xs border transition-all ${
-                              currentUrlRef.current === ep.embed
+                              activeEpisode?.serverIndex === idx && activeEpisode?.episodeIndex === i
                                 ? "bg-red-600 border-red-600 text-white shadow-lg shadow-red-600/40"
                                 : "bg-zinc-900 border-white/5 text-zinc-500 hover:bg-zinc-800 hover:text-white"
                             }`}

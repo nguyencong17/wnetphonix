@@ -4,6 +4,7 @@ import "@/_styles/globals.css";
 import { Header } from "@/components/Header/Header";
 import Footer from "@/components/Footer/Footer";
 import { AuthProvider } from "@/components/context/AuthContext";
+import { WatchHistoryProvider } from "@/components/context/WatchHistoryContext";
 import { Toaster } from "@/components/ui/toaster";
 // Font thiết kế riêng cho tiếng Việt; phải nạp subset "vietnamese" để chữ có dấu không bị mượn font hệ thống
 const beVietnamPro = Be_Vietnam_Pro({
@@ -17,12 +18,14 @@ export default function RootLayout({ children }) {
     <html lang="vi" suppressHydrationWarning>
       <body className={`${beVietnamPro.className} bg-background`}>
         <AuthProvider>
-          <Header />
-          <div className="wrapper">
-            {children}
-          </div>
-          <Footer />
-          <Toaster />
+          <WatchHistoryProvider>
+            <Header />
+            <div className="wrapper">
+              {children}
+            </div>
+            <Footer />
+            <Toaster />
+          </WatchHistoryProvider>
         </AuthProvider>
       </body>
     </html>

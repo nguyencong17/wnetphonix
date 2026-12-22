@@ -1,6 +1,7 @@
 import { getHomeData } from "@/apis/homeData";
 import { HeroBanner } from "@/components/Home/HeroBanner";
 import { TopicTiles } from "@/components/Home/TopicTiles";
+import { ContinueWatching } from "@/components/Home/ContinueWatching";
 import { CountryRows } from "@/components/Home/CountryRows";
 import { MovieGridSection } from "@/components/Home/MovieGridSection";
 
@@ -19,6 +20,8 @@ export default async function Home() {
         // Header trang chủ là fixed: chừa chỗ khi không có hero
         <div className="h-[70px]" />
       )}
+      {/* Phim đang xem của tài khoản đăng nhập (đọc ở client, ẩn khi chưa đăng nhập) */}
+      <ContinueWatching />
       <TopicTiles />
       <CountryRows rows={countryRows} />
       <MovieGridSection
