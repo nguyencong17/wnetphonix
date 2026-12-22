@@ -62,8 +62,10 @@ export function SaveMovieButtons({ movie, showLabels = true }) {
             aria-pressed={saved}
             aria-label={saved ? `Bỏ khỏi ${label}` : `Thêm vào ${label}`}
             title={saved ? `Bỏ khỏi ${label}` : `Thêm vào ${label}`}
-            className={`flex items-center gap-2 p-3 rounded-lg border transition ${
-              saved ? activeClass : "bg-zinc-800/40 border-white/10 text-white hover:bg-zinc-700"
+            className={`flex h-12 min-w-12 items-center justify-center gap-2 rounded-full border px-3 ${
+              showLabels ? "sm:px-5" : ""
+            } backdrop-blur transition ${
+              saved ? activeClass : "bg-white/5 border-white/15 text-white hover:bg-white/15"
             } ${busy === list ? "opacity-60" : ""}`}
           >
             <Icon className="w-6 h-6" />

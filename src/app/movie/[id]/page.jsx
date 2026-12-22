@@ -1,97 +1,174 @@
 "use client";
+import Image from "next/image";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeftIcon, ChevronRightIcon, PlayIcon } from "@heroicons/react/24/solid";
 import movieAPIs from "@/apis/movieAPIs";
-import { useEffect, useMemo, useState, useRef, useCallback } from "react";
-import { InformationCircleIcon, ListBulletIcon } from "@heroicons/react/24/outline";
-import { PlayIcon, ShareIcon, UsersIcon } from "@heroicons/react/24/solid";
 import { useWatchHistory } from "@/hooks/useWatchHistory";
 import { SaveMovieButtons } from "@/components/Library/SaveMovieButtons";
+import { EpisodeList } from "@/components/MovieDetail/EpisodeList";
+import { RelatedMovies } from "@/components/MovieDetail/RelatedMovies";
+import { ShareButton } from "@/components/MovieDetail/ShareButton";
+import {
+  cleanDescription,
+  countryHref,
+  episodeLabel,
+  genreHref,
+  genreSlug,
+  parseCategories,
+} from "@/components/MovieDetail/movieDetailUtils";
+
+const ICON_BUTTON =
+  "grid h-12 w-12 place-items-center rounded-full border border-white/15 bg-white/5 text-white backdrop-blur transition hover:bg-white/15";
+
+function DetailSkeleton() {
+  return (
+    <div className="min-h-screen bg-[#0b0c10]">
+      <div className="container pt-8 md:pt-16 pb-10 grid grid-cols-[112px_1fr] md:grid-cols-[220px_1fr] lg:grid-cols-[250px_1fr] gap-5 md:gap-10">
+        <div className="aspect-[2/3] rounded-xl bg-white/5 animate-pulse" />
+        <div className="space-y-4 pt-2">
+          <div className="h-4 w-32 rounded bg-white/5 animate-pulse" />
+          <div className="h-10 w-3/4 rounded bg-white/5 animate-pulse" />
+          <div className="h-4 w-1/2 rounded bg-white/5 animate-pulse" />
+          <div className="hidden md:block h-12 w-72 rounded-full bg-white/5 animate-pulse" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Một dòng trong bảng thông tin; bỏ qua khi không có dữ liệu. */
+function InfoRow({ label, children }) {
+  if (!children) return null;
+  return (
+    <div className="grid grid-cols-[100px_1fr] gap-3 py-3 border-b border-white/5 last:border-0 text-sm">
+      <dt className="text-zinc-500">{label}</dt>
+      <dd className="text-zinc-200 min-w-0 break-words">{children}</dd>
+    </div>
+  );
+}
+
+function LinkList({ names, toHref }) {
+  return names.map((name, i) => {
+    const href = toHref(name);
+    return (
+      <span key={name}>
+        {i > 0 && ", "}
+        {href ? (
+          <Link href={href} className="hover:text-red-400 transition-colors">
+            {name}
+          </Link>
+        ) : (
+          name
+        )}
+      </span>
+    );
+  });
+}
 
 const DetailMovie = ({ params }) => {
   const slug = params.id;
   const [movie, setMovie] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState("info");
+  const [expanded, setExpanded] = useState(false);
 
-  // ✅ LOGIC MỚI: Dùng ref thay vì state cho video URL
-  // → Cập nhật iframe trực tiếp qua DOM, không trigger re-render
+  // iframe luôn nằm trong DOM (ẩn/hiện bằng CSS) và src được gán qua ref,
+  // nên re-render không làm video tải lại.
   const iframeRef = useRef(null);
+  const playerRef = useRef(null);
   const currentUrlRef = useRef(null);
-  const [isPlaying, setIsPlaying] = useState(false); // chỉ để toggle UI (boolean)
-  // Tập đang phát: { serverIndex, episodeIndex } — dùng để tô sáng nút tập và ghi lịch sử
+  const [isPlaying, setIsPlaying] = useState(false);
+  // Tập đang phát: { serverIndex, episodeIndex }
   const [activeEpisode, setActiveEpisode] = useState(null);
+  // Máy chủ đang chọn trong danh sách tập (Vietsub, Thuyết minh...)
+  const [serverIndex, setServerIndex] = useState(0);
   // Lịch sử xem lấy từ server nên tập đã xem ở thiết bị khác cũng hiện ở đây
   const { ready: authReady, items: historyItems, save: saveHistory } = useWatchHistory();
   const resumedRef = useRef(false);
+  const serverPickedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
-    async function fetchData() {
-      try {
-        const res = await movieAPIs.getMovieDetail(slug);
+    setLoading(true);
+    movieAPIs
+      .getMovieDetail(slug)
+      .then((res) => {
         const data = res?.data?.movie || res?.data?.item || res?.movie;
         if (!cancelled) setMovie(data || null);
-      } catch (error) {
-        if (!cancelled) console.error("Lỗi khi fetch dữ liệu phim:", error);
-      } finally {
+      })
+      .catch((error) => {
+        if (!cancelled) console.error("Lỗi khi tải dữ liệu phim:", error);
+      })
+      .finally(() => {
         if (!cancelled) setLoading(false);
-      }
-    }
-    fetchData();
-    return () => { cancelled = true; };
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [slug]);
 
-  const movieData = useMemo(() => {
+  const info = useMemo(() => {
     if (!movie) return null;
-    const category = movie.category || {};
-    const values = Object.values(category);
-    const castList = movie.casts ? movie.casts.split(",").map((name) => name.trim()) : [];
+    const cats = parseCategories(movie.category);
     return {
-      genres: values[1]?.list || [],
-      year: values[2]?.list || [],
-      country: values[3]?.list || [],
-      description: movie.description?.replace(/<\/?p>/g, "") || "",
-      episodes: movie.episodes || [],
-      casts: castList,
+      ...cats,
+      year: cats.year || (movie.year ? String(movie.year) : ""),
+      description: cleanDescription(movie.description),
+      servers: (movie.episodes || []).filter((s) => s?.items?.length),
     };
   }, [movie]);
 
-  // iframe luôn giữ src="about:blank" trong JSX nên re-render không làm nó tải lại;
-  // src thật được gán trực tiếp qua ref.
-  const handleSelectEpisode = useCallback((serverIndex, episodeIndex) => {
-    const server = movieData?.episodes[serverIndex];
-    const episode = server?.items?.[episodeIndex];
-    const url = episode?.embed;
-    if (!url || currentUrlRef.current === url) return;
-    currentUrlRef.current = url;
+  useEffect(() => {
+    if (movie?.name) document.title = movie.original_name ? `${movie.name} (${movie.original_name})` : movie.name;
+  }, [movie]);
 
-    if (iframeRef.current) {
-      iframeRef.current.src = url;
-    }
-
-    setActiveEpisode({ serverIndex, episodeIndex });
-    setIsPlaying(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-
-    // Ghi vào "Tiếp tục xem" của tài khoản đang đăng nhập (khách thì bỏ qua)
-    saveHistory({
-      slug,
-      name: movie.name,
-      original_name: movie.original_name,
-      thumb_url: movie.thumb_url,
-      poster_url: movie.poster_url,
-      serverIndex,
-      episodeIndex,
-      episodeName: episode.name,
-      episodeSlug: episode.slug || episode.name,
-      totalEpisodes: server.items.length,
+  const scrollToPlayer = useCallback(() => {
+    requestAnimationFrame(() => {
+      const top = (playerRef.current?.getBoundingClientRect().top || 0) + window.scrollY - 70;
+      window.scrollTo({ top: Math.max(top, 0), behavior: "smooth" });
     });
-  }, [movieData, movie, slug, saveHistory]);
+  }, []);
 
-  const findEpisode = useCallback((serverIndex, episodeSlug) => {
-    const server = movieData?.episodes[serverIndex];
-    const episodeIndex = server?.items?.findIndex((ep) => (ep.slug || ep.name) === episodeSlug) ?? -1;
-    return episodeIndex >= 0 ? { serverIndex, episodeIndex } : null;
-  }, [movieData]);
+  const handleSelectEpisode = useCallback(
+    (sIndex, eIndex) => {
+      const server = info?.servers[sIndex];
+      const episode = server?.items?.[eIndex];
+      const url = episode?.embed;
+      if (!url) return;
+      setServerIndex(sIndex);
+      scrollToPlayer();
+      if (currentUrlRef.current === url) return;
+      currentUrlRef.current = url;
+      if (iframeRef.current) iframeRef.current.src = url;
+
+      setActiveEpisode({ serverIndex: sIndex, episodeIndex: eIndex });
+      setIsPlaying(true);
+
+      // Ghi vào "Tiếp tục xem" của tài khoản đang đăng nhập (khách thì bỏ qua)
+      saveHistory({
+        slug,
+        name: movie.name,
+        original_name: movie.original_name,
+        thumb_url: movie.thumb_url,
+        poster_url: movie.poster_url,
+        serverIndex: sIndex,
+        episodeIndex: eIndex,
+        episodeName: episode.name,
+        episodeSlug: episode.slug || episode.name,
+        totalEpisodes: server.items.length,
+      });
+    },
+    [info, movie, slug, saveHistory, scrollToPlayer]
+  );
+
+  const findEpisode = useCallback(
+    (sIndex, episodeSlug) => {
+      const server = info?.servers[sIndex];
+      const episodeIndex = server?.items?.findIndex((ep) => (ep.slug || ep.name) === episodeSlug) ?? -1;
+      return episodeIndex >= 0 ? { serverIndex: sIndex, episodeIndex } : null;
+    },
+    [info]
+  );
 
   // Tập đã xem lần trước của tài khoản này (cho nút "Xem tiếp")
   const lastWatched = useMemo(() => {
@@ -100,223 +177,314 @@ const DetailMovie = ({ params }) => {
     return found ? { ...found, episodeName: item.episodeName } : null;
   }, [historyItems, slug, findEpisode]);
 
+  // Mở danh sách tập ở đúng máy chủ đã xem lần trước
+  useEffect(() => {
+    if (lastWatched && !serverPickedRef.current && !activeEpisode) {
+      serverPickedRef.current = true;
+      setServerIndex(lastWatched.serverIndex);
+    }
+  }, [lastWatched, activeEpisode]);
+
   // Mở từ "Tiếp tục xem" (?tap=...&sv=...) thì tự phát đúng tập đó
   useEffect(() => {
-    if (!movieData || !authReady || resumedRef.current) return;
+    if (!info || !authReady || resumedRef.current) return;
     resumedRef.current = true;
     const params = new URLSearchParams(window.location.search);
     const episodeSlug = params.get("tap");
     if (!episodeSlug) return;
     const found = findEpisode(Number(params.get("sv")) || 0, episodeSlug);
     if (found) handleSelectEpisode(found.serverIndex, found.episodeIndex);
-  }, [movieData, authReady, findEpisode, handleSelectEpisode]);
+  }, [info, authReady, findEpisode, handleSelectEpisode]);
+
+  if (loading) return <DetailSkeleton />;
+  if (!movie || !info) {
+    return (
+      <div className="container min-h-[60vh] flex flex-col items-center justify-center text-center py-20">
+        <p className="text-xl font-bold text-white">Không tìm thấy phim</p>
+        <p className="mt-2 text-sm text-zinc-400">Phim có thể đã bị gỡ hoặc đường dẫn không đúng.</p>
+        <Link href="/" className="mt-6 inline-flex h-10 items-center rounded-full bg-white px-5 text-sm font-semibold text-zinc-950">
+          Về trang chủ
+        </Link>
+      </div>
+    );
+  }
+
+  const { servers } = info;
+  const hasEpisodes = servers.length > 0;
+  const isSeries = info.format === "Phim bộ" || (movie.total_episodes || 0) > 1;
+  const activeServer = activeEpisode ? servers[activeEpisode.serverIndex] : null;
+  const activeItem = activeServer?.items[activeEpisode.episodeIndex];
+  const prevEpisode = activeEpisode && activeEpisode.episodeIndex > 0 ? activeEpisode.episodeIndex - 1 : null;
+  const nextEpisode =
+    activeEpisode && activeEpisode.episodeIndex < (activeServer?.items.length || 0) - 1 ? activeEpisode.episodeIndex + 1 : null;
 
   const handlePlayButton = () => {
-    if (isPlaying) return;
+    if (isPlaying) return scrollToPlayer();
     if (lastWatched) handleSelectEpisode(lastWatched.serverIndex, lastWatched.episodeIndex);
-    else handleSelectEpisode(0, 0);
+    else handleSelectEpisode(serverIndex, 0);
   };
 
-  const playButtonLabel = isPlaying
-    ? "ĐANG PHÁT"
-    : lastWatched
-      ? `XEM TIẾP ${/^\d+$/.test(lastWatched.episodeName || "") ? `TẬP ${lastWatched.episodeName}` : ""}`.trim()
-      : "XEM PHIM";
+  const playLabel = isPlaying
+    ? "Đang phát"
+    : lastWatched && isSeries
+      ? `Xem tiếp ${episodeLabel(lastWatched.episodeName)}`
+      : "Xem phim";
 
-  if (loading) return <div className="min-h-screen bg-[#060606] flex items-center justify-center">Đang tải...</div>;
-  if (!movie) return <div className="text-white text-center p-20">Không tìm thấy phim.</div>;
+  const metaItems = [info.year, movie.time, movie.language].filter(Boolean);
+  const badges = [info.format, movie.quality, isSeries ? movie.current_episode : null].filter(Boolean);
+  const backdrop = movie.poster_url || movie.thumb_url;
 
   return (
-    <div className="bg-[#060606] min-h-screen text-white font-sans">
-
-      {/* ✅ LOGIC MỚI: iframe luôn tồn tại trong DOM, ẩn/hiện bằng CSS */}
-      {/* KHÔNG dùng {isPlaying && <iframe>} vì unmount/remount sẽ reload video */}
-      <div className={`w-full bg-black shadow-2xl ${isPlaying ? "block animate-in fade-in duration-500" : "hidden"}`}>
-        <div className="container">
-          <div className="relative pt-[56.25%] w-full bg-black">
+    <div className="min-h-screen bg-[#0b0c10] text-white">
+      {/* ── TRÌNH PHÁT ── */}
+      <section ref={playerRef} className={isPlaying ? "bg-black" : "hidden"} aria-label="Trình phát video">
+        {/* Giới hạn bề rộng theo chiều cao màn hình để video và thanh chuyển tập cùng nằm trong một màn hình */}
+        <div className="container px-0 sm:px-4 md:py-6 md:max-w-[calc((100vh-190px)*16/9)]">
+          <div className="relative aspect-video w-full overflow-hidden bg-black sm:rounded-xl">
             <iframe
               ref={iframeRef}
               src="about:blank"
-              className="absolute inset-0 w-full h-full border-none"
+              title={movie.name}
+              className="absolute inset-0 h-full w-full border-none"
+              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
               allowFullScreen
             />
           </div>
-        </div>
-      </div>
 
-      {/* ── HERO / BANNER ── */}
-      <div className={`relative w-full ${!isPlaying ? "lg:h-[550px] flex items-end pb-12 pt-20" : "py-10 bg-[#0b0b0b] border-b border-white/5"}`}>
-        {!isPlaying && (
-          <div className="absolute inset-0 bg-cover bg-center opacity-30" style={{ backgroundImage: `url(${movie.poster_url})` }}>
-            <div className="absolute inset-0 bg-gradient-to-t from-[#060606] via-[#060606]/40 to-transparent" />
+          {activeItem && (
+            <div className="flex flex-wrap items-center gap-3 px-4 sm:px-0 py-3 md:pt-4 md:pb-0">
+              <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+                <p className="text-xs text-zinc-400">Đang xem · {activeServer.server_name}</p>
+                <p className="font-semibold truncate">
+                  {movie.name}
+                  {isSeries && <span className="text-red-400"> · {episodeLabel(activeItem.name)}</span>}
+                </p>
+              </div>
+              {isSeries && (
+                <div className="flex w-full sm:w-auto gap-2">
+                  <button
+                    type="button"
+                    disabled={prevEpisode === null}
+                    onClick={() => handleSelectEpisode(activeEpisode.serverIndex, prevEpisode)}
+                    className="flex h-10 flex-1 sm:flex-none justify-center items-center gap-1 rounded-full border border-white/15 px-4 text-sm font-semibold transition hover:bg-white/10 disabled:opacity-30 disabled:pointer-events-none"
+                  >
+                    <ChevronLeftIcon className="h-4 w-4" />
+                    Tập trước
+                  </button>
+                  <button
+                    type="button"
+                    disabled={nextEpisode === null}
+                    onClick={() => handleSelectEpisode(activeEpisode.serverIndex, nextEpisode)}
+                    className="flex h-10 flex-1 sm:flex-none justify-center items-center gap-1 rounded-full bg-white px-4 text-sm font-semibold text-zinc-950 transition hover:bg-white/90 disabled:opacity-30 disabled:pointer-events-none"
+                  >
+                    Tập tiếp
+                    <ChevronRightIcon className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ── THÔNG TIN PHIM ── */}
+      <section className="relative overflow-hidden">
+        {backdrop && !isPlaying && (
+          <div className="absolute inset-0" aria-hidden="true">
+            <Image src={backdrop} alt="" fill priority sizes="100vw" className="object-cover object-top opacity-35" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0b0c10] via-[#0b0c10]/80 to-[#0b0c10]/30" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0b0c10]/90 via-[#0b0c10]/40 to-transparent" />
           </div>
         )}
 
-        <div className="container relative z-10">
-          <div className="flex flex-col md:flex-row gap-10 items-center md:items-end">
-
-            {/* Thumbnail */}
-            <div className={`shrink-0 shadow-2xl rounded-xl border border-white/10 overflow-hidden transition-all duration-500 ${!isPlaying ? "w-[200px] lg:w-[260px]" : "w-[120px] lg:w-[160px]"}`}>
-              <img src={movie.thumb_url} alt={movie.name} className="w-full h-full object-cover" />
+        <div className="container relative pt-6 md:pt-14 pb-8 md:pb-12">
+          <div className="grid grid-cols-[112px_1fr] sm:grid-cols-[150px_1fr] md:grid-cols-[220px_1fr] lg:grid-cols-[250px_1fr] gap-x-5 md:gap-x-10 gap-y-6">
+            {/* Ảnh poster */}
+            <div className="md:row-span-2 relative aspect-[2/3] self-start overflow-hidden rounded-xl border border-white/10 bg-zinc-900 shadow-2xl shadow-black/60">
+              {movie.thumb_url && (
+                <Image src={movie.thumb_url} alt={movie.name} fill priority sizes="(max-width: 768px) 150px, 250px" className="object-cover" />
+              )}
             </div>
 
-            {/* Info */}
-            <div className="flex-1 text-center md:text-left">
-              <div className="flex gap-2 mb-4 justify-center md:justify-start">
-                <span className="bg-red-600 text-[10px] font-bold px-2 py-1 rounded uppercase">PHIM BỘ</span>
-                <span className="bg-red-600 text-[10px] font-bold px-2 py-1 rounded uppercase">FULL HD</span>
-              </div>
+            {/* Tên + thông tin nhanh */}
+            <div className="min-w-0 self-center md:self-end">
+              {badges.length > 0 && (
+                <div className="mb-3 flex flex-wrap gap-1.5">
+                  {badges.map((b, i) => (
+                    <span
+                      key={`${i}-${b}`}
+                      className={`rounded px-2 py-0.5 text-[11px] font-bold ${
+                        i === 0 ? "bg-red-600 text-white" : "border border-white/25 bg-black/30 text-white"
+                      }`}
+                    >
+                      {b}
+                    </span>
+                  ))}
+                </div>
+              )}
+              <h1 className="text-xl sm:text-3xl md:text-4xl lg:text-5xl font-extrabold leading-tight">{movie.name}</h1>
+              {movie.original_name && movie.original_name !== movie.name && (
+                <p className="mt-1.5 text-sm md:text-lg font-medium text-red-400 line-clamp-2">{movie.original_name}</p>
+              )}
+              {metaItems.length > 0 && (
+                <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] md:text-sm text-zinc-300">
+                  {metaItems.map((m, i) => (
+                    <span key={`${i}-${m}`} className="flex items-center gap-2">
+                      {i > 0 && <span className="h-1 w-1 rounded-full bg-zinc-500" aria-hidden="true" />}
+                      {m}
+                    </span>
+                  ))}
+                </p>
+              )}
+            </div>
 
-              <h1 className={`font-black tracking-wider mb-4 ${!isPlaying ? "text-4xl lg:text-6xl" : "text-2xl lg:text-4xl text-red-500"}`}>
-                {movie.name}
-              </h1>
+            {/* Thể loại, nút thao tác, mô tả */}
+            <div className="col-span-2 md:col-span-1 md:col-start-2 min-w-0">
+              {info.genres.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {info.genres.map((g) => {
+                    const href = genreHref(g);
+                    const cls = "rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-zinc-200";
+                    return href ? (
+                      <Link key={g} href={href} className={`${cls} hover:border-white/40 hover:text-white transition-colors`}>
+                        {g}
+                      </Link>
+                    ) : (
+                      <span key={g} className={cls}>
+                        {g}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
 
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 mb-6 text-sm text-zinc-400 font-medium">
-                <span className="bg-zinc-900/80 px-3 py-1 rounded border border-white/5">🗓️ {movieData.year[0]?.name}</span>
-                <span className="bg-zinc-900/80 px-3 py-1 rounded border border-white/5">🌐 {movieData.country[0]?.name}</span>
-                <span className="bg-zinc-900/80 px-3 py-1 rounded border border-white/5">⏱️ {movie.time}</span>
-              </div>
-
-              <div className="flex flex-wrap gap-3 justify-center md:justify-start">
+              <div className="mt-6 flex flex-wrap items-center gap-3">
                 <button
+                  type="button"
                   onClick={handlePlayButton}
-                  className="flex items-center gap-2 bg-[#E50914] px-8 py-3 rounded-lg font-bold hover:scale-105 transition shadow-lg shadow-red-600/20"
+                  disabled={!hasEpisodes}
+                  className="flex h-12 w-full sm:w-auto items-center justify-center gap-2 whitespace-nowrap rounded-full bg-red-600 px-8 font-bold shadow-lg shadow-red-900/40 transition hover:bg-red-500 disabled:opacity-40 disabled:pointer-events-none"
                 >
-                  <PlayIcon className="w-5 h-5" />
-                  {playButtonLabel}
+                  <PlayIcon className="h-5 w-5" />
+                  {hasEpisodes ? playLabel : "Chưa có tập"}
                 </button>
-                <SaveMovieButtons
-                  movie={{
-                    slug,
-                    name: movie.name,
-                    original_name: movie.original_name,
-                    thumb_url: movie.thumb_url,
-                    poster_url: movie.poster_url,
-                    year: movieData.year[0]?.name,
-                    quality: movie.quality,
-                    language: movie.language,
-                    current_episode: movie.current_episode,
-                  }}
-                />
-                <button className="p-3 bg-zinc-800/40 rounded-lg border border-white/10 hover:bg-zinc-700 transition">
-                  <ShareIcon className="w-6 h-6" />
-                </button>
+                <div className="flex gap-3">
+                  <SaveMovieButtons
+                    movie={{
+                      slug,
+                      name: movie.name,
+                      original_name: movie.original_name,
+                      thumb_url: movie.thumb_url,
+                      poster_url: movie.poster_url,
+                      year: info.year,
+                      quality: movie.quality,
+                      language: movie.language,
+                      current_episode: movie.current_episode,
+                    }}
+                  />
+                  <ShareButton title={movie.name} className={ICON_BUTTON} />
+                </div>
               </div>
-            </div>
-          </div>
-        </div>
-      </div>
 
-      {/* ── TABS + CONTENT ── */}
-      <div className="container py-12">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-          <div className="lg:col-span-8">
-
-            {/* Tab buttons */}
-            <div className="flex gap-10 border-b border-zinc-800 mb-10 overflow-x-auto no-scrollbar">
-              {[
-                { id: "info", label: "THÔNG TIN", icon: <InformationCircleIcon className="w-5 h-5" /> },
-                { id: "episodes", label: "TẬP PHIM", icon: <ListBulletIcon className="w-5 h-5" /> },
-                { id: "casts", label: "DIỄN VIÊN", icon: <UsersIcon className="w-5 h-5" /> },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-2 pb-4 text-xs font-bold tracking-[2px] relative transition-all whitespace-nowrap ${activeTab === tab.id ? "text-red-500" : "text-zinc-500 hover:text-zinc-300"}`}
-                >
-                  {tab.icon} {tab.label}
-                  {activeTab === tab.id && (
-                    <div className="absolute bottom-0 left-0 w-full h-[2px] bg-red-500 shadow-[0_0_10px_#ef4444]" />
+              {info.description && (
+                <div className="mt-6 max-w-3xl">
+                  <p className={`whitespace-pre-line text-[15px] leading-relaxed text-zinc-300 ${expanded ? "" : "line-clamp-3"}`}>
+                    {info.description}
+                  </p>
+                  {info.description.length > 220 && (
+                    <button
+                      type="button"
+                      onClick={() => setExpanded((v) => !v)}
+                      className="mt-2 text-sm font-semibold text-white/80 hover:text-white"
+                    >
+                      {expanded ? "Thu gọn" : "Xem thêm"}
+                    </button>
                   )}
-                </button>
-              ))}
-            </div>
-
-            {/* Tab content */}
-            <div className="min-h-[300px]">
-
-              {activeTab === "info" && (
-                <div className="animate-in fade-in duration-500 space-y-6">
-                  <h3 className="text-xl font-bold border-l-4 border-red-600 pl-4 uppercase tracking-tighter">Cốt truyện</h3>
-                  <p className="text-zinc-400 leading-relaxed text-lg italic">{movieData.description}</p>
-                </div>
-              )}
-
-              {activeTab === "episodes" && (
-                <div className="space-y-8 animate-in slide-in-from-left-4 duration-500">
-                  {movieData.episodes.map((server, idx) => (
-                    <div key={idx}>
-                      <p className="text-zinc-600 text-[10px] font-black mb-4 uppercase tracking-[3px]">
-                        Máy chủ: {server.server_name}
-                      </p>
-                      <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-8 gap-3">
-                        {server.items.map((ep, i) => (
-                          <button
-                            key={i}
-                            onClick={() => handleSelectEpisode(idx, i)}
-                            className={`py-2.5 rounded font-bold text-xs border transition-all ${
-                              activeEpisode?.serverIndex === idx && activeEpisode?.episodeIndex === i
-                                ? "bg-red-600 border-red-600 text-white shadow-lg shadow-red-600/40"
-                                : "bg-zinc-900 border-white/5 text-zinc-500 hover:bg-zinc-800 hover:text-white"
-                            }`}
-                          >
-                            TẬP {ep.name}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {activeTab === "casts" && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 animate-in fade-in duration-500">
-                  {movieData.casts.map((name, i) => (
-                    <div key={i} className="group text-center">
-                      <div className="aspect-square rounded-full overflow-hidden bg-zinc-900 border-2 border-transparent group-hover:border-red-600 transition-all duration-500 mb-3 mx-auto w-3/4 shadow-xl">
-                        <img
-                          src={`https://ui-avatars.com/api/?name=${name}&background=random&color=fff`}
-                          alt={name}
-                          className="w-full h-full object-cover"
-                        />
-                      </div>
-                      <p className="text-[11px] font-bold text-zinc-500 group-hover:text-white uppercase transition">{name}</p>
-                    </div>
-                  ))}
                 </div>
               )}
             </div>
           </div>
-
-          {/* ── SIDEBAR ── */}
-          <div className="lg:col-span-4 space-y-8">
-            <div className="bg-zinc-900/40 p-6 rounded-xl border border-white/5">
-              <h3 className="text-sm font-black mb-6 border-l-4 border-red-500 pl-4 uppercase tracking-widest text-zinc-200">Thể loại</h3>
-              <div className="flex flex-wrap gap-2">
-                {movieData.genres.map((g, i) => (
-                  <span key={i} className="bg-zinc-800/60 px-3 py-1.5 rounded-md text-[10px] text-zinc-300 font-bold border border-white/5 uppercase">
-                    {g.name}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div className="bg-zinc-900/40 p-6 rounded-xl border border-white/5">
-              <h3 className="text-sm font-black mb-6 border-l-4 border-red-500 pl-4 uppercase tracking-widest text-zinc-200">Trạng thái</h3>
-              <div className="space-y-4 text-xs font-bold uppercase">
-                <div className="flex justify-between border-b border-white/5 pb-3">
-                  <span className="text-zinc-500">Ngôn ngữ:</span>
-                  <span className="text-white">{movie.language || "Vietsub"}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-zinc-500">Tình trạng:</span>
-                  <span className="text-green-500">{movie.current_episode}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
         </div>
+      </section>
+
+      {/* ── TẬP PHIM + THÔNG TIN CHI TIẾT ── */}
+      <div className="container pb-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
+          <section className="lg:col-span-8 min-w-0" aria-labelledby="episodes-heading">
+            <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="episodes-heading" className="text-xl md:text-2xl font-bold">
+                {isSeries ? "Danh sách tập" : "Chọn bản phát"}
+              </h2>
+              {isSeries && movie.current_episode && (
+                <p className="text-sm text-zinc-400">
+                  {movie.current_episode}
+                  {movie.total_episodes ? ` / ${movie.total_episodes} tập` : ""}
+                </p>
+              )}
+            </div>
+            <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-4 md:p-5">
+              {!isSeries ? (
+                // Phim lẻ: mỗi máy chủ là một bản phát (Vietsub, Thuyết minh...)
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {servers.map((server, i) => {
+                    const isActive = activeEpisode?.serverIndex === i;
+                    return (
+                      <button
+                        key={`${server.server_name}-${i}`}
+                        type="button"
+                        onClick={() => handleSelectEpisode(i, 0)}
+                        aria-current={isActive ? "true" : undefined}
+                        className={`flex items-center gap-3 rounded-xl border p-4 text-left transition-colors ${
+                          isActive ? "border-red-600 bg-red-600/15" : "border-white/10 bg-white/[0.03] hover:bg-white/[0.08]"
+                        }`}
+                      >
+                        <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${isActive ? "bg-red-600" : "bg-white/10"}`}>
+                          <PlayIcon className="h-4 w-4 ml-0.5" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-semibold truncate">{server.server_name}</span>
+                          <span className="block text-xs text-zinc-400">
+                            {isActive ? "Đang phát" : episodeLabel(server.items[0]?.name) || "Bản đầy đủ"}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <EpisodeList
+                  servers={servers}
+                  serverIndex={serverIndex}
+                  onServerChange={setServerIndex}
+                  active={activeEpisode}
+                  lastWatched={lastWatched}
+                  onSelect={handleSelectEpisode}
+                />
+              )}
+            </div>
+          </section>
+
+          <aside className="lg:col-span-4" aria-labelledby="info-heading">
+            <h2 id="info-heading" className="mb-4 text-xl md:text-2xl font-bold">
+              Thông tin
+            </h2>
+            <dl className="rounded-2xl border border-white/5 bg-white/[0.02] px-5 py-1">
+              <InfoRow label="Trạng thái">{movie.current_episode}</InfoRow>
+              <InfoRow label="Số tập">{isSeries && movie.total_episodes ? `${movie.total_episodes} tập` : null}</InfoRow>
+              <InfoRow label="Thời lượng">{movie.time}</InfoRow>
+              <InfoRow label="Chất lượng">{movie.quality}</InfoRow>
+              <InfoRow label="Ngôn ngữ">{movie.language}</InfoRow>
+              <InfoRow label="Năm">{info.year}</InfoRow>
+              <InfoRow label="Quốc gia">
+                {info.countries.length ? <LinkList names={info.countries} toHref={countryHref} /> : null}
+              </InfoRow>
+              <InfoRow label="Đạo diễn">{movie.director}</InfoRow>
+              <InfoRow label="Diễn viên">{(movie.casts || "").trim()}</InfoRow>
+            </dl>
+          </aside>
+        </div>
+
+        <RelatedMovies genre={genreSlug(info.genres[0] || "")} genreName={info.genres[0]} excludeSlug={slug} />
       </div>
     </div>
   );
