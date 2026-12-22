@@ -2,8 +2,9 @@
 import movieAPIs from "@/apis/movieAPIs";
 import { useEffect, useMemo, useState, useRef, useCallback } from "react";
 import { InformationCircleIcon, ListBulletIcon } from "@heroicons/react/24/outline";
-import { PlayIcon, PlusIcon, ShareIcon, UsersIcon } from "@heroicons/react/24/solid";
+import { PlayIcon, ShareIcon, UsersIcon } from "@heroicons/react/24/solid";
 import { useWatchHistory } from "@/hooks/useWatchHistory";
+import { SaveMovieButtons } from "@/components/Library/SaveMovieButtons";
 
 const DetailMovie = ({ params }) => {
   const slug = params.id;
@@ -176,7 +177,7 @@ const DetailMovie = ({ params }) => {
                 <span className="bg-zinc-900/80 px-3 py-1 rounded border border-white/5">⏱️ {movie.time}</span>
               </div>
 
-              <div className="flex gap-4 justify-center md:justify-start">
+              <div className="flex flex-wrap gap-3 justify-center md:justify-start">
                 <button
                   onClick={handlePlayButton}
                   className="flex items-center gap-2 bg-[#E50914] px-8 py-3 rounded-lg font-bold hover:scale-105 transition shadow-lg shadow-red-600/20"
@@ -184,9 +185,19 @@ const DetailMovie = ({ params }) => {
                   <PlayIcon className="w-5 h-5" />
                   {playButtonLabel}
                 </button>
-                <button className="p-3 bg-zinc-800/40 rounded-lg border border-white/10 hover:bg-zinc-700 transition">
-                  <PlusIcon className="w-6 h-6" />
-                </button>
+                <SaveMovieButtons
+                  movie={{
+                    slug,
+                    name: movie.name,
+                    original_name: movie.original_name,
+                    thumb_url: movie.thumb_url,
+                    poster_url: movie.poster_url,
+                    year: movieData.year[0]?.name,
+                    quality: movie.quality,
+                    language: movie.language,
+                    current_episode: movie.current_episode,
+                  }}
+                />
                 <button className="p-3 bg-zinc-800/40 rounded-lg border border-white/10 hover:bg-zinc-700 transition">
                   <ShareIcon className="w-6 h-6" />
                 </button>

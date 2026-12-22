@@ -12,6 +12,7 @@ import { mycountry, mygenres } from "@/apis/mydata";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useAuth } from "@/components/context/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
+import { LibraryButton } from "./LibraryButton";
 
 const NAV_LINKS = [
   { name: "Mới cập nhật", href: "/moi-cap-nhat" },
@@ -192,8 +193,9 @@ export const Header = () => {
             ))}
           </ul>
 
-          {/* Phần 3: nút tài khoản (phải) */}
-          <div className="hidden xl:flex flex-1 basis-0 justify-end">
+          {/* Phần 3: tủ phim + nút tài khoản (phải) */}
+          <div className="hidden xl:flex flex-1 basis-0 justify-end items-center gap-3">
+            <LibraryButton />
             {!ready ? (
               <div className="h-9 w-[120px] rounded-full bg-white/10 animate-pulse" aria-hidden="true" />
             ) : isAuthenticated ? (
@@ -235,6 +237,7 @@ export const Header = () => {
 
           {/* Mobile Icons */}
           <div className="xl:hidden flex items-center gap-4 ml-auto">
+            <LibraryButton />
             <button onClick={() => setIsSearchPopupOpen(true)} className="p-1" aria-label="Tìm kiếm">
               <MagnifyingGlassIcon className="h-6 w-6 text-white" />
             </button>
