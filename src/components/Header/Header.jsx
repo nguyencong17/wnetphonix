@@ -89,13 +89,17 @@ export const Header = () => {
   const solidHeader = !isHome || scrolled;
 
   return (
-    <header
-      className={`w-full z-50 transition-colors duration-300 ${isHome ? "fixed top-0" : "sticky top-0"} ${
-        solidHeader
-          ? "bg-[#111319]/95 backdrop-blur-md shadow-lg shadow-black/30"
-          : "bg-gradient-to-b from-black/80 via-black/40 to-transparent"
-      }`}
-    >
+    <header className={`w-full z-50 ${isHome ? "fixed top-0" : "sticky top-0"}`}>
+      {/* Nền header nằm ở lớp riêng: nếu đặt backdrop-blur ngay trên <header>, trình duyệt lấy header
+          làm khung cho các phần tử fixed bên trong, khiến menu và ô tìm kiếm mobile bị co về cao vài chục px */}
+      <div
+        aria-hidden="true"
+        className={`absolute inset-0 -z-10 transition-colors duration-300 ${
+          solidHeader
+            ? "bg-[#111319]/95 backdrop-blur-md shadow-lg shadow-black/30"
+            : "bg-gradient-to-b from-black/80 via-black/40 to-transparent"
+        }`}
+      />
       <div className="container">
         <div className="flex items-center h-[70px] gap-5">
           {/* Phần 1: logo + thanh tìm kiếm (trái) */}
@@ -285,7 +289,7 @@ export const Header = () => {
 
       {/* MENU MOBILE OVERLAY */}
       {isMenuOpen && (
-        <div className="xl:hidden fixed inset-0 top-[70px] bg-[#0f0f0f] z-[90] p-6 overflow-y-auto animate-in slide-in-from-right duration-300">
+        <div className="xl:hidden fixed inset-0 top-[70px] bg-[#0f0f0f] z-[90] p-6 overflow-y-auto overscroll-contain animate-in slide-in-from-right duration-300">
           <ul className="flex flex-col gap-6 text-lg font-semibold text-right pb-10">
             {NAV_LINKS.map(link => (
               <li key={link.href} onClick={() => setIsMenuOpen(false)} className="border-b border-white/5 pb-2">
