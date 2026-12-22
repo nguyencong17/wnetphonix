@@ -1,16 +1,17 @@
 "use client";
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { MagnifyingGlassIcon, ChevronDownIcon } from "@heroicons/react/24/solid";
 import { UserIcon } from "@heroicons/react/24/outline";
-import { Menu, X } from "lucide-react";
+import { LogOut, Menu, X } from "lucide-react";
 import Logo from "../../../public/logo/Logo.svg";
 import movieAPIs from "@/apis/movieAPIs";
 import { mycountry, mygenres } from "@/apis/mydata";
 import { useDebounce } from "@/hooks/useDebounce";
-import AuthContext from "@/components/context/AuthContext";
+import { useAuth } from "@/components/context/AuthContext";
+import { useToast } from "@/components/ui/use-toast";
 
 const NAV_LINKS = [
   { name: "Mới cập nhật", href: "/moi-cap-nhat" },
@@ -65,8 +66,24 @@ export const Header = () => {
       .catch(console.error);
   }, [debouncedQuery]);
 
-  // Lấy trạng thái đăng nhập từ AuthContext (đọc localStorage sau khi mount) để tránh lỗi hydration
-  const { user: isLoggedIn } = useContext(AuthContext);
+  // ready = AuthContext đã đọc xong localStorage; trước đó ẩn nút tài khoản để không bị nháy sai trạng thái
+  const { user, isAuthenticated, ready, logout } = useAuth();
+  const { toast } = useToast();
+  const displayName = user?.name || user?.email || "Tài khoản";
+  const loginHref = pathname && !["/login", "/register", "/logout", "/forgot-password", "/reset-password"].includes(pathname)
+    ? `/login?next=${encodeURIComponent(pathname)}`
+    : "/login";
+
+  const handleLogout = () => {
+    logout();
+    setIsMenuOpen(false);
+    toast({
+      title: "Đã đăng xuất",
+      description: "Đăng nhập lại để có trải nghiệm tốt hơn.",
+      duration: 4000,
+      className: "bg-green-500 text-[#141414] border-0",
+    });
+  };
   const isHome = pathname === "/";
   const solidHeader = !isHome || scrolled;
 
@@ -177,13 +194,43 @@ export const Header = () => {
 
           {/* Phần 3: nút tài khoản (phải) */}
           <div className="hidden xl:flex flex-1 basis-0 justify-end">
-            <Link
-              href={isLoggedIn ? "/logout" : "/login"}
-              className="flex items-center gap-2 h-9 px-4 rounded-full bg-white text-zinc-950 text-[13px] font-semibold hover:bg-white/90 transition-colors shrink-0"
-            >
-              <UserIcon className="h-[18px] w-[18px]" />
-              {isLoggedIn ? "Đăng xuất" : "Thành viên"}
-            </Link>
+            {!ready ? (
+              <div className="h-9 w-[120px] rounded-full bg-white/10 animate-pulse" aria-hidden="true" />
+            ) : isAuthenticated ? (
+              <div className="group relative">
+                <button
+                  type="button"
+                  aria-haspopup="true"
+                  className="flex items-center gap-2 h-9 px-4 rounded-full bg-white text-zinc-950 text-[13px] font-semibold hover:bg-white/90 transition-colors shrink-0 max-w-[200px]"
+                >
+                  <UserIcon className="h-[18px] w-[18px] shrink-0" />
+                  <span className="truncate">{displayName}</span>
+                </button>
+                <div className="invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-all duration-200 absolute right-0 top-full pt-3 z-50">
+                  <div className="w-[220px] rounded-xl bg-[#181818] border border-white/10 shadow-2xl shadow-black/60 p-2">
+                    {user?.email && (
+                      <p className="px-3 py-2 mb-1 border-b border-white/5 text-xs text-gray-400 truncate">{user.email}</p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="w-full flex items-center gap-2 rounded-md px-3 py-2 text-sm text-gray-300 hover:bg-white/5 hover:text-white"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      Đăng xuất
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <Link
+                href={loginHref}
+                className="flex items-center gap-2 h-9 px-4 rounded-full bg-white text-zinc-950 text-[13px] font-semibold hover:bg-white/90 transition-colors shrink-0"
+              >
+                <UserIcon className="h-[18px] w-[18px]" />
+                Thành viên
+              </Link>
+            )}
           </div>
 
           {/* Mobile Icons */}
@@ -277,6 +324,33 @@ export const Header = () => {
                 </li>
               );
             })}
+
+            {ready && (
+              <li className="pt-2">
+                {isAuthenticated ? (
+                  <div className="flex flex-col items-end gap-3">
+                    <span className="text-sm font-normal text-gray-400 truncate max-w-full">{displayName}</span>
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="flex items-center gap-2 text-red-500"
+                    >
+                      <LogOut className="h-5 w-5" />
+                      Đăng xuất
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex justify-end gap-3 text-base">
+                    <Link href="/register" onClick={() => setIsMenuOpen(false)} className="px-4 py-2 rounded-full border border-white/20 text-white">
+                      Đăng ký
+                    </Link>
+                    <Link href={loginHref} onClick={() => setIsMenuOpen(false)} className="px-4 py-2 rounded-full bg-white text-zinc-950">
+                      Đăng nhập
+                    </Link>
+                  </div>
+                )}
+              </li>
+            )}
           </ul>
         </div>
       )}

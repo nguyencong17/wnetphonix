@@ -1,134 +1,197 @@
 "use client";
-import React from "react";
-import { useState } from "react"; 
-import Image from "next/image";
-import LoginImage from "../../../../public/login-bg.jpg"; // Đường dẫn đến hình ảnh
-import { Input } from "@/components/ui/input";
-import { API_AUTH } from "@/utils/constants";
-import axios from "axios";
-import { useToast } from "@/components/ui/use-toast";
-import { Toaster } from "@/components/ui/toaster";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Lock, Mail, ShieldCheck, User } from "lucide-react";
+import { useAuth } from "@/components/context/AuthContext";
+import { useToast } from "@/components/ui/use-toast";
+import { AuthCard, FormAlert, SubmitButton, linkClass } from "@/components/auth/AuthCard";
+import { AuthField, PasswordStrength } from "@/components/auth/AuthInput";
+import { getSafeNext, withNext } from "@/lib/authRedirect";
+
+const MIN_PASSWORD = 6;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const FIELDS = ["name", "email", "password", "confirmPassword"];
+const EMPTY_FORM = { name: "", email: "", password: "", confirmPassword: "" };
+
+const validateField = (name, form) => {
+  const value = form[name];
+  switch (name) {
+    case "name":
+      if (!value.trim()) return "Vui lòng nhập họ và tên.";
+      if (value.trim().length < 2) return "Họ và tên phải có ít nhất 2 ký tự.";
+      if (value.trim().length > 60) return "Họ và tên tối đa 60 ký tự.";
+      return undefined;
+    case "email":
+      if (!value.trim()) return "Vui lòng nhập email.";
+      return EMAIL_RE.test(value.trim()) ? undefined : "Email không hợp lệ.";
+    case "password":
+      if (!value) return "Vui lòng nhập mật khẩu.";
+      if (value.length < MIN_PASSWORD) return `Mật khẩu phải có ít nhất ${MIN_PASSWORD} ký tự.`;
+      if (new TextEncoder().encode(value).length > 72) return "Mật khẩu quá dài.";
+      return undefined;
+    case "confirmPassword":
+      if (!value) return "Vui lòng nhập lại mật khẩu.";
+      return value === form.password ? undefined : "Mật khẩu nhập lại không khớp.";
+    default:
+      return undefined;
+  }
+};
 
 function Register() {
-  const { toast } = useToast();
+  const { register, login, isAuthenticated, ready } = useAuth();
   const router = useRouter();
+  const { toast } = useToast();
+  const [form, setForm] = useState(EMPTY_FORM);
+  // Chỉ báo lỗi một ô sau khi người dùng đã rời khỏi ô đó (hoặc đã bấm gửi), tránh báo đỏ khi đang gõ dở
+  const [touched, setTouched] = useState({});
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [loginHref, setLoginHref] = useState("/login");
+  const done = useRef(false);
+  const refs = { name: useRef(null), email: useRef(null), password: useRef(null), confirmPassword: useRef(null) };
 
-  // Khởi tạo state cho form
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    password: "",
-  });
+  useEffect(() => setLoginHref(withNext("/login")), []);
 
-  const [message, setMessage] = useState("");
+  useEffect(() => {
+    if (ready && isAuthenticated && !done.current) router.replace(getSafeNext());
+  }, [ready, isAuthenticated, router]);
 
-  // Xử lý khi nhập dữ liệu vào form
+  const errors = Object.fromEntries(FIELDS.map((f) => [f, touched[f] ? validateField(f, form) : undefined]));
+
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  // Xử lý khi submit form
+  const handleBlur = (e) => {
+    const { name, value } = e.target;
+    if (value) setTouched((prev) => ({ ...prev, [name]: true }));
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    try {
-      const res = await axios.post(
-        `${API_AUTH}/api/users/register`,
-        formData,
-        {
-          withCredentials: true, // Nếu backend yêu cầu cookies/token
-        }
-      );
-      setMessage(res.data.message); // Hiển thị thông báo từ server
-      console.log("Đăng ký thành công:", res.data);
+    if (loading) return;
+    setError("");
+    setTouched(Object.fromEntries(FIELDS.map((f) => [f, true])));
+
+    const firstInvalid = FIELDS.find((f) => validateField(f, form));
+    if (firstInvalid) return refs[firstInvalid].current?.focus();
+
+    setLoading(true);
+    const result = await register(form);
+    if (!result.ok) {
+      setLoading(false);
+      setError(result.message);
+      // Đợi ô hết bị disable rồi mới focus
+      if (/email/i.test(result.message || "")) setTimeout(() => refs.email.current?.focus(), 0);
+      return;
+    }
+
+    // Đăng ký xong thì đăng nhập luôn, không bắt người dùng gõ lại
+    done.current = true;
+    const auth = await login(form.email, form.password);
+    if (!auth.ok) {
       toast({
-        title: "Success",
-        description: "Bạn đã đăng kí thành công",
-        status: "success",
-        duration: 5000,
+        title: "Đăng ký thành công",
+        description: "Hãy đăng nhập để bắt đầu xem phim.",
+        duration: 4000,
         className: "bg-green-500 text-[#141414] border-0",
       });
-      // Reset form
-      setFormData({
-        name: "",
-        email: "",
-        password: "",
-      });
-      router.push("/login");
-    } catch (error) {
-      setMessage(error.response?.data?.message || "Đăng ký thất bại!");
+      router.replace(loginHref);
+      return;
     }
+    toast({
+      title: "Tạo tài khoản thành công",
+      description: `Chào mừng ${auth.user?.name || form.name.trim()} đến với WnetPhonix!`,
+      duration: 4000,
+      className: "bg-green-500 text-[#141414] border-0",
+    });
+    router.replace(getSafeNext());
   };
 
-  return (
-    <div>
-      <div className="relative min-h-screen">
-        <Image
-          src={LoginImage}
-          alt="Background Image"
-          className="absolute inset-0 object-cover w-full h-full opacity-50"
-          fill
-          priority
-        />
-        <div className="absolute  top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 min-w-[448px]">
-          <div className="px-8  py-16 rounded-lg max-w-md w-full bg-[rgba(0,0,0,0.3)] relative">
-            <div className="absolute top-0 left-0 right-0 bottom-0 z-10 backdrop-blur-[3px] rounded-lg"></div>
-            <div className="relative top-0 left-0 right-0 bottom-0 z-20">
-              <h2 className="text-3xl font-semibold text-center mb-4">
-                Đăng kí tài khoản
-              </h2>
+  const passwordsMatch = form.confirmPassword && form.confirmPassword === form.password;
 
-              <form onSubmit={handleSubmit} className="text-center">
-                <div className="mb-4 relative">
-                  <i className="fas fa-envelope custom-input-icon"></i>
-                  <Input
-                    className="w-full focus:outline-transparent focus:ring-transparent focus:border-primary focus:text-white"
-                    placeholder="Họ và tên"
-                    name="name"
-                    type="text"
-                    value={formData.name}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
-                <div className="mb-4 relative">
-                  <i className="fas fa-envelope custom-input-icon"></i>
-                  <Input
-                    className="w-full focus:outline-transparent focus:ring-transparent focus:border-primary focus:text-white"
-                    placeholder="Email"
-                    name="email"
-                    type="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    required
-                  />
-                </div>
-                <div className="mb-4 relative">
-                  <i className="fas fa-lock custom-input-icon"></i>
-                  <Input
-                    className="w-full focus:outline-transparent focus:ring-transparent focus:border-primary focus:text-white"
-                    placeholder="Password"
-                    name="password"
-                    type="password"
-                    value={formData.password}
-                    onChange={handleChange}
-                    required
-                  />
-                  <i className="fas fa-eye-slash absolute right-3 top-3 text-gray-500 cursor-pointer"></i>
-                </div>
-                <button
-                  className="bg-primary text-white px-8 py-2 h-[52px] rounded-lg hover:bg-gray-800 transition duration-200"
-                  type="submit"
-                >
-                  Tạo tài khoản
-                </button>
-              </form>
-            </div>
-          </div>
-        </div>
-      </div>
-      <Toaster></Toaster>
-    </div>
+  return (
+    <AuthCard
+      title="Tạo tài khoản"
+      subtitle="Miễn phí, chỉ mất chưa tới một phút."
+      footer={
+        <>
+          Đã có tài khoản?{" "}
+          <Link href={loginHref} className={linkClass}>
+            Đăng nhập
+          </Link>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
+        {error && <FormAlert className="mb-0">{error}</FormAlert>}
+        <AuthField
+          ref={refs.name}
+          label="Họ và tên"
+          icon={User}
+          name="name"
+          autoComplete="name"
+          placeholder="Nguyễn Văn A"
+          maxLength={60}
+          value={form.name}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          error={errors.name}
+          disabled={loading}
+          autoFocus
+        />
+        <AuthField
+          ref={refs.email}
+          label="Email"
+          icon={Mail}
+          name="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          placeholder="ban@example.com"
+          value={form.email}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          error={errors.email}
+          disabled={loading}
+        />
+        <AuthField
+          ref={refs.password}
+          label="Mật khẩu"
+          icon={Lock}
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          placeholder="Ít nhất 6 ký tự"
+          value={form.password}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          error={errors.password}
+          hint={<PasswordStrength password={form.password} />}
+          disabled={loading}
+        />
+        <AuthField
+          ref={refs.confirmPassword}
+          label="Nhập lại mật khẩu"
+          icon={ShieldCheck}
+          name="confirmPassword"
+          type="password"
+          autoComplete="new-password"
+          placeholder="Nhập lại mật khẩu"
+          value={form.confirmPassword}
+          onChange={handleChange}
+          onBlur={handleBlur}
+          error={errors.confirmPassword}
+          hint={passwordsMatch ? <span className="text-emerald-400">Mật khẩu đã khớp</span> : undefined}
+          disabled={loading}
+        />
+        <SubmitButton loading={loading} loadingText="Đang tạo tài khoản..." className="mt-1">
+          Tạo tài khoản
+        </SubmitButton>
+      </form>
+    </AuthCard>
   );
 }
 

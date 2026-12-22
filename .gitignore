@@ -2,3 +2,7 @@
 /node_modules
 /.next
 src/app/watch/page.jsx
+
+# biến môi trường
+.env
+.env*.local

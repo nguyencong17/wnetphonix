@@ -25,6 +25,16 @@
 }
 
 @layer components {
+  /* Ô nhập của trang tài khoản: giữ nền tối khi trình duyệt tự điền (Chrome mặc định tô vàng/trắng) */
+  .auth-input:-webkit-autofill,
+  .auth-input:-webkit-autofill:hover,
+  .auth-input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #fff;
+    -webkit-box-shadow: 0 0 0 1000px #1b1d24 inset;
+    caret-color: #fff;
+    transition: background-color 9999s ease-out 0s;
+  }
+
   /* Header */
   header ul li.active {
     @apply bg-[#1a1a1a];
