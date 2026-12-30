@@ -7,6 +7,7 @@ import { useAuth } from "@/components/context/AuthContext";
 import { useToast } from "@/components/ui/use-toast";
 import { AuthCard, FormAlert, SubmitButton, linkClass } from "@/components/auth/AuthCard";
 import { AuthField, PasswordStrength } from "@/components/auth/AuthInput";
+import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
 import { getSafeNext, withNext } from "@/lib/authRedirect";
 
 const MIN_PASSWORD = 6;
@@ -125,6 +126,7 @@ function Register() {
         </>
       }
     >
+      <GoogleSignIn text="signup_with" disabled={loading} />
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
         {error && <FormAlert className="mb-0">{error}</FormAlert>}
         <AuthField

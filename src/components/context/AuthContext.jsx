@@ -83,6 +83,7 @@ const AuthContext = createContext({
   isAuthenticated: false,
   ready: false,
   login: async () => ({ ok: false }),
+  loginWithGoogle: async () => ({ ok: false }),
   register: async () => ({ ok: false }),
   forgotPassword: async () => ({ ok: false }),
   resetPassword: async () => ({ ok: false }),
@@ -182,6 +183,24 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
+  // credential là ID token Google trả về cho trình duyệt; backend xác minh rồi cấp phiên như đăng nhập thường
+  const loginWithGoogle = useCallback(async (credential) => {
+    try {
+      const res = await authClient.post("/api/users/google", { credential });
+      const token = res.data?.token;
+      if (!isTokenUsable(token)) {
+        return { ok: false, message: "Phản hồi đăng nhập không hợp lệ, vui lòng thử lại." };
+      }
+      const nextUser = buildUser(token, res.data?.user);
+      localStorage.setItem(TOKEN_KEY, token);
+      localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+      setUser(nextUser);
+      return { ok: true, user: nextUser, passwordRemoved: !!res.data?.passwordRemoved };
+    } catch (error) {
+      return { ok: false, message: getErrorMessage(error, "Đăng nhập bằng Google thất bại, vui lòng thử lại.") };
+    }
+  }, []);
+
   const register = useCallback(async ({ name, email, password }) => {
     try {
       const res = await authClient.post("/api/users/register", {
@@ -235,8 +254,8 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const value = useMemo(
-    () => ({ user, isAuthenticated: !!user, ready, login, register, logout, logoutAll, forgotPassword, resetPassword }),
-    [user, ready, login, register, logout, logoutAll, forgotPassword, resetPassword]
+    () => ({ user, isAuthenticated: !!user, ready, login, loginWithGoogle, register, logout, logoutAll, forgotPassword, resetPassword }),
+    [user, ready, login, loginWithGoogle, register, logout, logoutAll, forgotPassword, resetPassword]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

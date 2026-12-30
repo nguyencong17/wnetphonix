@@ -47,7 +47,7 @@ export function AuthCard({ title, subtitle, icon: Icon, iconTone = "primary", ch
           className={cn(
             "w-full max-w-[420px] animate-in fade-in slide-in-from-bottom-4 duration-500",
             "rounded-2xl border border-white/10 bg-[#15171e]/90 backdrop-blur-xl p-6 sm:p-8 shadow-2xl shadow-black/60",
-            "lg:rounded-none lg:border-0 lg:bg-transparent lg:backdrop-blur-none lg:p-0 lg:shadow-none"
+            "lg:max-w-[400px] lg:rounded-none lg:border-0 lg:bg-transparent lg:backdrop-blur-none lg:p-0 lg:shadow-none"
           )}
         >
           {Icon && (
